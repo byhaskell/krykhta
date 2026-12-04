@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Крихта — завантажити для Android</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --sky:#EAF4FF; --ink:#2B2D42; --sun:#FFD166; --gum:#FF8FAB; --mint:#8EE3C8; --lilac:#C3B1FF; --paper:#FFFFFF; --muted:#6B7088; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--sky); color:var(--ink); font:17px/1.55 Nunito, system-ui, sans-serif; }
+  main { max-width:30rem; margin:0 auto; padding:2.5rem 1.25rem 3rem; }
+  .stickers { display:flex; gap:.5rem; margin-bottom:1rem; }
+  .stickers span { width:3.2rem; height:3.2rem; display:grid; place-items:center; font-size:1.7rem; border-radius:50%; border:3px solid var(--paper); }
+  .stickers span:nth-child(1) { background:var(--sun); transform:rotate(-8deg); }
+  .stickers span:nth-child(2) { background:var(--mint); transform:rotate(6deg); }
+  .stickers span:nth-child(3) { background:var(--gum); transform:rotate(-3deg); }
+  .stickers span:nth-child(4) { background:var(--lilac); transform:rotate(5deg); }
+  h1 { font:700 3.2rem/1 "Balsamiq Sans", cursive; margin:0 0 .6rem; }
+  p { margin:0 0 1rem; }
+  .download { display:block; margin:1.75rem 0 .5rem; padding:1.1rem 1.5rem; text-align:center; text-decoration:none;
+    font:700 1.4rem "Balsamiq Sans", cursive; color:var(--ink); background:var(--sun); border-radius:2rem; border:3px solid var(--ink); box-shadow:0 5px 0 var(--ink); }
+  .download:active { transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
+  .download:focus-visible { outline:3px solid var(--gum); outline-offset:4px; }
+  .meta { text-align:center; color:var(--muted); font-size:.9rem; }
+  section { margin-top:2rem; padding:1.25rem 1.25rem .5rem; background:var(--paper); border-radius:1.75rem; border:3px solid var(--lilac); }
+  h2 { font:700 1.35rem "Balsamiq Sans", cursive; margin:0 0 .75rem; }
+  ol { margin:0 0 1rem; padding-left:1.3rem; }
+  li { margin-bottom:.5rem; }
+  footer { margin-top:2rem; text-align:center; font-size:.9rem; color:var(--muted); }
+  footer a { color:inherit; }
+</style>
+</head>
+<body>
+<main>
+  <div class="stickers" aria-hidden="true"><span>🍼</span><span>🚽</span><span>💊</span><span>😴</span></div>
+  <h1>Крихта</h1>
+  <p>Спільний щоденник малюка для мами й тата: туалет, годування, ліки, сон. Нагадає, якщо дитина кілька днів не ходила в туалет.</p>
+
+  <a class="download" href="krykhta.apk" download>Завантажити для Android</a>
+  <p class="meta">Версія 1.0, 22 МБ, Android 8 і новіші</p>
+
+  <section>
+    <h2>Як встановити</h2>
+    <ol>
+      <li>Натисніть кнопку вище й дочекайтесь завантаження.</li>
+      <li>Відкрийте файл. Якщо Android попросить, дозвольте браузеру встановлювати застосунки.</li>
+      <li>Натисніть «Встановити», відкрийте Крихту й увійдіть через Google.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Оновлення</h2>
+    <p>Нову версію встановлюйте поверх старої так само. Усі записи залишаться.</p>
+  </section>
+
+  <footer><a href="https://github.com/byhaskell/krykhta">Код на GitHub</a></footer>
+</main>
+</body>
+</html>
