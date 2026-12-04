@@ -1,0 +1,31 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function fam(fid) { return /databases/$(db)/documents/families/$(fid); }
+
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.auth.uid in getAfter(fam(request.resource.data.familyId)).data.members;
+    }
+
+    match /families/{fid} {
+      allow read: if signedIn() && request.auth.uid in resource.data.members;
+      allow create: if signedIn() && request.resource.data.members == [request.auth.uid];
+      allow update: if signedIn()
+        && request.resource.data.members.size() <= 2
+        && request.resource.data.code == resource.data.code
+        && (request.auth.uid in resource.data.members
+            || (resource.data.members.size() < 2
+                && request.resource.data.members.toSet() == resource.data.members.toSet().union([request.auth.uid].toSet())
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'memberRoles'])));
+
+      // getAfter: пакет створення сім'ї має бачити щойно створений документ.
+      match /{sub=**} {
+        allow read: if signedIn() && request.auth.uid in get(fam(fid)).data.members;
+        allow write: if signedIn() && request.auth.uid in getAfter(fam(fid)).data.members;
+      }
+    }
+  }
+}

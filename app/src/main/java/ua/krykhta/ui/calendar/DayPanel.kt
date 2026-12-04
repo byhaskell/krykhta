@@ -1,0 +1,118 @@
+package ua.krykhta.ui.calendar
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ua.krykhta.domain.Event
+import ua.krykhta.domain.EventType
+import ua.krykhta.domain.ReminderRule
+import ua.krykhta.domain.Role
+import ua.krykhta.domain.TypeState
+import ua.krykhta.domain.nextDue
+import ua.krykhta.ui.theme.Crayon
+import ua.krykhta.ui.theme.Nursery
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+@Composable
+fun DayPanel(
+    day: LocalDate,
+    today: LocalDate,
+    events: List<Event>,
+    typesById: Map<String, EventType>,
+    zone: ZoneId,
+    onEventClick: (Event) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            if (day == today) "Сьогодні, ${formatDay(day)}" else formatDay(day),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        if (events.isEmpty()) {
+            Text("Торкніться дня в календарі, щоб записати подію.", color = Nursery.Muted)
+        }
+        events.sortedBy { it.at }.forEach { event ->
+            val type = typesById[event.typeId]
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Nursery.Paper)
+                    .clickable { onEventClick(event) }
+                    .padding(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Sticker(type?.icon.orEmpty(), Nursery.sticker(type?.order ?: 0), 40.dp)
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(formatTime(event.at, zone), fontFamily = Crayon, fontSize = 20.sp)
+                        Text(type?.name.orEmpty(), style = MaterialTheme.typography.titleSmall)
+                    }
+                    event.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Nursery.Muted) }
+                }
+                RolePill(event.byRole)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RolePill(role: Role) {
+    val color = if (role == Role.MAMA) Nursery.Bubblegum else Nursery.Lilac
+    Text(
+        role.label,
+        Modifier.clip(RoundedCornerShape(50)).background(color).padding(horizontal = 10.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelMedium,
+    )
+}
+
+@Composable
+fun NextReminders(typeStates: List<TypeState>, now: Instant, zone: ZoneId) {
+    val upcoming = typeStates
+        .filter { !it.type.hidden && it.type.rule != ReminderRule.Off }
+        .mapNotNull { s -> nextDue(s.type.rule, s.lastEventAt, now, zone)?.let { s.type to it } }
+        .sortedBy { it.second }
+    if (upcoming.isEmpty()) return
+    val today = now.atZone(zone).toLocalDate()
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Наступні нагадування", style = MaterialTheme.typography.headlineSmall)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            upcoming.forEach { (type, due) ->
+                val overdue = due <= now
+                val dueDay = due.atZone(zone).toLocalDate()
+                val dayPart = if (dueDay == today) "" else "${formatDay(dueDay)} "
+                Row(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (overdue) MaterialTheme.colorScheme.error else Nursery.Paper)
+                        .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Sticker(type.icon, Nursery.sticker(type.order), 28.dp)
+                    Text(
+                        "${dayPart}о ${formatTime(due, zone)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (overdue) Nursery.Paper else Nursery.Ink,
+                    )
+                }
+            }
+        }
+    }
+}

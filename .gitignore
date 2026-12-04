@@ -1,0 +1,23 @@
+# Build
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+
+# Local machine / IDE
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Secrets and project-specific config
+app/google-services.json
+.firebaserc
+firebase-debug.log
+*.jks
+*.keystore
+
+# Not published
+docs/
+.superpowers/
