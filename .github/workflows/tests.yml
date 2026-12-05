@@ -1,0 +1,45 @@
+name: Тести
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Фіктивний google-services.json (справжній не зберігається в репозиторії)
+        run: |
+          cat > app/google-services.json <<'JSON'
+          {
+            "project_info": {
+              "project_number": "000000000000",
+              "project_id": "krykhta-ci",
+              "storage_bucket": "krykhta-ci.appspot.com"
+            },
+            "client": [
+              {
+                "client_info": {
+                  "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                  "android_client_info": { "package_name": "ua.krykhta" }
+                },
+                "oauth_client": [{ "client_id": "ci.apps.googleusercontent.com", "client_type": 3 }],
+                "api_key": [{ "current_key": "ci-placeholder" }],
+                "services": { "appinvite_service": { "other_platform_oauth_client": [] } }
+              }
+            ],
+            "configuration_version": "1"
+          }
+          JSON
+
+      - name: Юніт-тести й збірка APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug
