@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import ua.krykhta.ui.theme.Nursery
 
 @Composable
 fun SettingsScreen(session: AppState.InFamily, busy: Boolean, error: String?, onLeave: () -> Unit, onBack: () -> Unit) {
@@ -48,6 +49,11 @@ fun SettingsScreen(session: AppState.InFamily, busy: Boolean, error: String?, on
             Text("Вийти з сім'ї", color = MaterialTheme.colorScheme.error)
         }
         ErrorText(error)
+        HorizontalDivider()
+        Text(
+            "Версія ${context.packageManager.getPackageInfo(context.packageName, 0).versionName}",
+            color = Nursery.Muted,
+        )
     }
 
     if (confirmLeave) {
