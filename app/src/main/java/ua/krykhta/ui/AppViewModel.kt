@@ -28,12 +28,24 @@ import ua.krykhta.domain.Role
 import ua.krykhta.domain.TypeState
 import ua.krykhta.domain.toSnapshot
 import ua.krykhta.reminders.SyncWorker
+import ua.krykhta.update.downloadApk
+import ua.krykhta.update.fetchLatestVersion
+import ua.krykhta.update.installApk
+import ua.krykhta.update.installedVersionCode
+import java.io.File
 
 sealed interface AppState {
     data object Loading : AppState
     data object SignedOut : AppState
     data class NoFamily(val uid: String) : AppState
     data class InFamily(val family: Family, val uid: String, val role: Role) : AppState
+}
+
+sealed interface Update {
+    data class Available(val versionName: String) : Update
+    data class Downloading(val progress: Float) : Update
+    data object Ready : Update
+    data object Failed : Update
 }
 
 class AppViewModel(private val app: KrykhtaApp) : ViewModel() {
@@ -45,6 +57,10 @@ class AppViewModel(private val app: KrykhtaApp) : ViewModel() {
 
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
+
+    private val _update = MutableStateFlow<Update?>(null)
+    val update: StateFlow<Update?> = _update.asStateFlow()
+    private val updateApk = File(app.cacheDir, "krykhta.apk")
 
     // Після виходу з сім'ї слухачі отримують PERMISSION_DENIED раніше, ніж зміниться стан.
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,6 +92,29 @@ class AppViewModel(private val app: KrykhtaApp) : ViewModel() {
 
     init {
         launchAction { load(app.auth.currentUid()) }
+        viewModelScope.launch {
+            val latest = runCatching { fetchLatestVersion() }.getOrNull() ?: return@launch
+            if (latest.versionCode > installedVersionCode(app)) _update.value = Update.Available(latest.versionName)
+        }
+    }
+
+    fun installUpdate() {
+        when (_update.value) {
+            Update.Ready -> installApk(app, updateApk)
+            is Update.Available, Update.Failed -> viewModelScope.launch {
+                _update.value = Update.Downloading(0f)
+                _update.value = try {
+                    downloadApk(updateApk) { _update.value = Update.Downloading(it) }
+                    installApk(app, updateApk)
+                    Update.Ready
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Update.Failed
+                }
+            }
+            is Update.Downloading, null -> Unit
+        }
     }
 
     fun signIn(activity: Activity) = launchAction { load(app.auth.signIn(activity)) }

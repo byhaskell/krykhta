@@ -23,6 +23,7 @@ fun FamilyRoot(session: AppState.InFamily, vm: AppViewModel) {
     val journal = remember(session.family.id) { vm.journal(session.family.id) }
     val calendarVm = viewModel(key = session.family.id) { CalendarViewModel(journal) }
     val typeStates by vm.typeStates.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
     val family by remember(session.family.id) { vm.observeFamily(session.family.id) }
         .collectAsStateWithLifecycle(session.family)
     var route by rememberSaveable { mutableStateOf(Route.CALENDAR) }
@@ -40,6 +41,7 @@ fun FamilyRoot(session: AppState.InFamily, vm: AppViewModel) {
     when (route) {
         Route.CALENDAR -> CalendarScreen(
             session, family, journal, calendarVm, typeStates, exactAlarmsAllowed, notificationsAllowed,
+            update, vm::installUpdate,
             onPhotoPicked = vm::setPhoto,
             onOpenTypes = { route = Route.TYPES },
             onOpenSettings = { route = Route.SETTINGS },

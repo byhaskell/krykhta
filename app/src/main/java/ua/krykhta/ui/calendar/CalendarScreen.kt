@@ -46,6 +46,7 @@ import ua.krykhta.domain.Family
 import ua.krykhta.domain.TypeState
 import ua.krykhta.domain.defaultEventTime
 import ua.krykhta.ui.AppState
+import ua.krykhta.ui.Update
 import ua.krykhta.ui.decodeChildPhoto
 import ua.krykhta.ui.theme.Nursery
 import java.time.Instant
@@ -66,6 +67,8 @@ fun CalendarScreen(
     typeStates: List<TypeState>,
     exactAlarmsAllowed: Boolean,
     notificationsAllowed: Boolean,
+    update: Update?,
+    onUpdate: () -> Unit,
     onPhotoPicked: (Uri) -> Unit,
     onOpenTypes: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -103,6 +106,7 @@ fun CalendarScreen(
             )
             RoundButton("⚙️", Nursery.Paper, onOpenSettings)
         }
+        if (update != null) UpdateBanner(update, onUpdate)
         if (!notificationsAllowed) {
             WarningBanner(
                 "Сповіщення вимкнено — нагадування не з'являтимуться.",
