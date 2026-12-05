@@ -3,60 +3,154 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Крихта — завантажити для Android</title>
+<meta name="theme-color" content="#EAF4FF">
+<title>Крихта — щоденник малюка для Android</title>
+<meta name="description" content="Спільний щоденник малюка для мами й тата: туалет, годування, ліки, сон. Нагадує, коли щось давно не відбувалось.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Balsamiq+Sans:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
 <style>
-  :root { --sky:#EAF4FF; --ink:#2B2D42; --sun:#FFD166; --gum:#FF8FAB; --mint:#8EE3C8; --lilac:#C3B1FF; --paper:#FFFFFF; --muted:#6B7088; }
+  :root { --sky:#EAF4FF; --ink:#2B2D42; --sun:#FFD166; --gum:#FF8FAB; --mint:#8EE3C8; --lilac:#C3B1FF; --peach:#FFC4A3; --paper:#FFFFFF; --muted:#5F6480; }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--sky); color:var(--ink); font:17px/1.55 Nunito, system-ui, sans-serif; }
-  main { max-width:30rem; margin:0 auto; padding:2.5rem 1.25rem 3rem; }
-  .stickers { display:flex; gap:.5rem; margin-bottom:1rem; }
-  .stickers span { width:3.2rem; height:3.2rem; display:grid; place-items:center; font-size:1.7rem; border-radius:50%; border:3px solid var(--paper); }
-  .stickers span:nth-child(1) { background:var(--sun); transform:rotate(-8deg); }
-  .stickers span:nth-child(2) { background:var(--mint); transform:rotate(6deg); }
-  .stickers span:nth-child(3) { background:var(--gum); transform:rotate(-3deg); }
-  .stickers span:nth-child(4) { background:var(--lilac); transform:rotate(5deg); }
-  h1 { font:700 3.2rem/1 "Balsamiq Sans", cursive; margin:0 0 .6rem; }
+  main { max-width:32rem; margin:0 auto; padding:2.5rem 1.25rem 3rem; }
+  h1, h2, h3, .download { font-family:"Balsamiq Sans", cursive; font-weight:700; }
+  h1 { font-size:3.4rem; line-height:1; margin:0 0 .75rem; }
+  h2 { font-size:1.5rem; margin:0 0 1rem; }
+  h3 { font-size:1.1rem; margin:0; }
   p { margin:0 0 1rem; }
-  .download { display:block; margin:1.75rem 0 .5rem; padding:1.1rem 1.5rem; text-align:center; text-decoration:none;
-    font:700 1.4rem "Balsamiq Sans", cursive; color:var(--ink); background:var(--sun); border-radius:2rem; border:3px solid var(--ink); box-shadow:0 5px 0 var(--ink); }
+  .lead { font-size:1.15rem; }
+
+  .sticker { flex:none; width:3rem; height:3rem; display:grid; place-items:center; font-size:1.55rem; border-radius:50%; border:3px solid var(--paper); }
+  .hero-stickers { display:flex; gap:.4rem; margin-bottom:1.1rem; }
+  .hero-stickers .sticker:nth-child(odd) { transform:rotate(-7deg); }
+  .hero-stickers .sticker:nth-child(even) { transform:rotate(6deg); }
+  .sun { background:var(--sun); } .mint { background:var(--mint); } .gum { background:var(--gum); }
+  .lilac { background:var(--lilac); } .peach { background:var(--peach); } .sky { background:var(--sky); }
+
+  .notice { display:flex; gap:.9rem; align-items:center; margin:1.5rem 0; padding:1rem 1.1rem; background:var(--paper); border-radius:1.5rem; border:3px dashed var(--gum); }
+  .notice p { margin:0; }
+
+  .download { position:relative; overflow:hidden; display:block; width:100%; margin:1.5rem 0 .6rem; padding:1.1rem 1.5rem;
+    font-size:1.4rem; color:var(--ink); text-align:center; text-decoration:none; cursor:pointer;
+    background:var(--sun); border:3px solid var(--ink); border-radius:2rem; box-shadow:0 5px 0 var(--ink); }
   .download:active { transform:translateY(4px); box-shadow:0 1px 0 var(--ink); }
   .download:focus-visible { outline:3px solid var(--gum); outline-offset:4px; }
-  .meta { text-align:center; color:var(--muted); font-size:.9rem; }
-  section { margin-top:2rem; padding:1.25rem 1.25rem .5rem; background:var(--paper); border-radius:1.75rem; border:3px solid var(--lilac); }
-  h2 { font:700 1.35rem "Balsamiq Sans", cursive; margin:0 0 .75rem; }
+  .download .fill { position:absolute; inset:0 auto 0 0; width:0; background:var(--mint); transition:width .2s linear; }
+  .download .label { position:relative; }
+  .download[aria-busy="true"] { cursor:progress; }
+  .status { min-height:1.6em; text-align:center; color:var(--muted); font-size:.95rem; }
+  .status.done { color:var(--ink); font-weight:700; }
+
+  section { margin-top:2rem; padding:1.4rem 1.25rem .6rem; background:var(--paper); border-radius:1.75rem; border:3px solid var(--lilac); }
+  .features { list-style:none; margin:0; padding:0; }
+  .features li { display:flex; gap:.9rem; align-items:flex-start; margin-bottom:1.1rem; }
+  .features p { margin:.15rem 0 0; color:var(--muted); }
   ol { margin:0 0 1rem; padding-left:1.3rem; }
-  li { margin-bottom:.5rem; }
+  li { margin-bottom:.6rem; }
   footer { margin-top:2rem; text-align:center; font-size:.9rem; color:var(--muted); }
   footer a { color:inherit; }
+  @media (prefers-reduced-motion: reduce) { .download .fill { transition:none; } }
 </style>
 </head>
 <body>
 <main>
-  <div class="stickers" aria-hidden="true"><span>🍼</span><span>🚽</span><span>💊</span><span>😴</span></div>
+  <div class="hero-stickers" aria-hidden="true">
+    <span class="sticker sun">🍼</span><span class="sticker mint">🚽</span><span class="sticker gum">💊</span><span class="sticker lilac">😴</span><span class="sticker peach">💧</span>
+  </div>
   <h1>Крихта</h1>
-  <p>Спільний щоденник малюка для мами й тата: туалет, годування, ліки, сон. Нагадає, якщо дитина кілька днів не ходила в туалет.</p>
+  <p class="lead">Спільний щоденник малюка для мами й тата. Один записав, і другий одразу бачить це на своєму телефоні.</p>
 
-  <a class="download" href="krykhta.apk" download>Завантажити для Android</a>
-  <p class="meta">Версія 1.0, 22 МБ, Android 8 і новіші</p>
+  <div class="notice">
+    <span class="sticker mint" aria-hidden="true">🚽</span>
+    <p>Дитина кілька днів не ходила в туалет? Крихта порахує дні сама й нагадає вчасно дати проносне.</p>
+  </div>
+
+  <a class="download" id="download" href="krykhta.apk" download="krykhta.apk"><span class="fill"></span><span class="label">Завантажити для Android</span></a>
+  <p class="status" id="status" aria-live="polite">Версія 1.0, 21,5 МБ, Android 8 і новіші</p>
+
+  <section>
+    <h2>Що вміє</h2>
+    <ul class="features">
+      <li><span class="sticker sun" aria-hidden="true">📅</span><div><h3>Календар з наліпками</h3><p>Торкніться дня, виберіть, що сталося, і готово. На кожному дні видно, що було.</p></div></li>
+      <li><span class="sticker gum" aria-hidden="true">⏰</span><div><h3>Нагадування</h3><p>«Кожні 3 год» для годування чи ліків, «якщо не було 3 дні» для туалету. Не відмітили, то нагадає ще раз.</p></div></li>
+      <li><span class="sticker lilac" aria-hidden="true">👨‍👩‍👧</span><div><h3>Для обох батьків</h3><p>Другий з батьків приєднується за кодом. Біля кожного запису видно, хто його зробив.</p></div></li>
+      <li><span class="sticker peach" aria-hidden="true">✏️</span><div><h3>Свої типи подій</h3><p>Годування, ліки, туалет, сон, купання, температура, проносне. Додайте свої або приховайте зайві.</p></div></li>
+      <li><span class="sticker mint" aria-hidden="true">📶</span><div><h3>Працює без інтернету</h3><p>Записи зберігаються на телефоні, нагадування приходять навіть офлайн і після перезавантаження.</p></div></li>
+    </ul>
+  </section>
 
   <section>
     <h2>Як встановити</h2>
     <ol>
-      <li>Натисніть кнопку вище й дочекайтесь завантаження.</li>
-      <li>Відкрийте файл. Якщо Android попросить, дозвольте браузеру встановлювати застосунки.</li>
-      <li>Натисніть «Встановити», відкрийте Крихту й увійдіть через Google.</li>
+      <li>Натисніть «Завантажити для Android» і дочекайтесь, поки смужка заповниться.</li>
+      <li>Відкрийте <b>krykhta.apk</b> зі сповіщення або з папки «Завантаження».</li>
+      <li>Якщо Android попросить, дозвольте браузеру встановлювати застосунки й натисніть «Встановити».</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Перший запуск</h2>
+    <ol>
+      <li>Увійдіть через Google.</li>
+      <li>Перший з батьків натискає «Створити сім'ю» і вводить ім'я дитини. Другий натискає «Приєднатися до сім'ї» і вводить код, який є в ⚙️ Налаштуваннях у першого.</li>
+      <li>Дозвольте сповіщення й точні будильники, інакше нагадування не прийдуть вчасно.</li>
+      <li>У «Типах» виберіть, після скількох днів без туалету нагадувати.</li>
     </ol>
   </section>
 
   <section>
     <h2>Оновлення</h2>
-    <p>Нову версію встановлюйте поверх старої так само. Усі записи залишаться.</p>
+    <p>Нову версію завантажуйте тут же й встановлюйте поверх старої. Усі записи залишаться.</p>
   </section>
 
   <footer><a href="https://github.com/byhaskell/krykhta">Код на GitHub</a></footer>
 </main>
+<script>
+  const button = document.getElementById('download');
+  const fill = button.querySelector('.fill');
+  const label = button.querySelector('.label');
+  const status = document.getElementById('status');
+  const mb = bytes => (bytes / 1048576).toFixed(1).replace('.', ',');
+
+  button.addEventListener('click', async event => {
+    event.preventDefault();
+    if (button.getAttribute('aria-busy') === 'true') return;
+    button.setAttribute('aria-busy', 'true');
+    status.classList.remove('done');
+    fill.style.width = '0';
+    try {
+      const response = await fetch(button.href, { cache: 'no-store' });
+      if (!response.ok) throw new Error(response.status);
+      const total = Number(response.headers.get('content-length'));
+      const reader = response.body.getReader();
+      const chunks = [];
+      let received = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        received += value.length;
+        const percent = Math.min(100, Math.round(received / total * 100));
+        fill.style.width = percent + '%';
+        label.textContent = 'Завантаження… ' + percent + '%';
+        status.textContent = mb(received) + ' з ' + mb(total) + ' МБ';
+      }
+      const file = new Blob(chunks, { type: 'application/vnd.android.package-archive' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = 'krykhta.apk';
+      link.click();
+      label.textContent = 'Завантажено ✓';
+      status.textContent = 'Відкрийте krykhta.apk зі сповіщення або з «Завантажень».';
+      status.classList.add('done');
+    } catch {
+      fill.style.width = '0';
+      label.textContent = 'Спробувати ще раз';
+      status.textContent = 'Не вдалося завантажити. Перевірте інтернет і натисніть ще раз.';
+    }
+    button.removeAttribute('aria-busy');
+  });
+</script>
 </body>
 </html>
