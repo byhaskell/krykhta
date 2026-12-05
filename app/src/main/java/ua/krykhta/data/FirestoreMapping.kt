@@ -10,14 +10,14 @@ import java.time.Instant
 
 fun ReminderRule.toFirestore(): Map<String, Any> = when (this) {
     ReminderRule.Off -> mapOf("mode" to "off")
-    is ReminderRule.Interval -> mapOf("mode" to "interval", "hours" to hours)
+    is ReminderRule.Interval -> listOfNotNull("mode" to "interval", "hours" to hours, until?.let { "until" to it }).toMap()
     is ReminderRule.Days -> mapOf("mode" to "days", "days" to days, "time" to time)
 }
 
 fun reminderRuleFrom(map: Map<String, Any?>?): ReminderRule {
     val number = { key: String -> (map?.get(key) as? Number)?.toInt() }
     return when (map?.get("mode")) {
-        "interval" -> number("hours")?.let { ReminderRule.Interval(it) }
+        "interval" -> number("hours")?.let { ReminderRule.Interval(it, map["until"] as? String) }
         "days" -> {
             val days = number("days")
             val time = map["time"] as? String
@@ -49,6 +49,9 @@ fun DocumentSnapshot.toEventType() = EventType(
     rule = reminderRuleFrom(get("reminder") as? Map<String, Any?>),
     tags = (get("tags") as? List<*>).orEmpty().filterIsInstance<String>(),
     quick = getBoolean("quick") ?: false,
+    unit = getString("unit"),
+    hasEnd = getBoolean("hasEnd") ?: false,
+    effectTypeId = getString("effectTypeId"),
 )
 
 fun DocumentSnapshot.toEvent() = Event(
@@ -58,9 +61,11 @@ fun DocumentSnapshot.toEvent() = Event(
     note = getString("note"),
     byUid = getString("byUid").orEmpty(),
     byRole = Role.of(getString("byRole")) ?: Role.MAMA,
+    amount = getDouble("amount"),
+    endAt = getTimestamp("endAt")?.toInstant(),
 )
 
-fun EventType.toFirestore(): Map<String, Any> = mapOf(
+fun EventType.toFirestore(): Map<String, Any?> = mapOf(
     "name" to name,
     "icon" to icon,
     "hidden" to hidden,
@@ -68,4 +73,7 @@ fun EventType.toFirestore(): Map<String, Any> = mapOf(
     "reminder" to rule.toFirestore(),
     "tags" to tags,
     "quick" to quick,
+    "unit" to unit,
+    "hasEnd" to hasEnd,
+    "effectTypeId" to effectTypeId,
 )

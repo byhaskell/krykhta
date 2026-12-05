@@ -8,6 +8,7 @@ import android.os.Build
 import ua.krykhta.domain.ReminderRule
 import ua.krykhta.domain.TypeSnapshot
 import ua.krykhta.domain.alarmAt
+import ua.krykhta.domain.inCourse
 import ua.krykhta.domain.nextDue
 import ua.krykhta.domain.outsideQuietHours
 import java.time.Instant
@@ -25,6 +26,7 @@ class AlarmScheduler(private val context: Context) {
             val last = type.lastEventAtMs?.let(Instant::ofEpochMilli)
             alarmAt(nextDue(type.rule, last, now, zone), type.repeatAtMs?.let(Instant::ofEpochMilli), now)
                 ?.let { if (quietNights && type.rule is ReminderRule.Interval) outsideQuietHours(it, zone) else it }
+                ?.takeIf { inCourse(type.rule, it, zone) }
         }
         if (at == null || !canSchedule()) {
             cancel(type.id)

@@ -45,6 +45,7 @@ import ua.krykhta.domain.Event
 import ua.krykhta.domain.Family
 import ua.krykhta.domain.TypeState
 import ua.krykhta.domain.defaultEventTime
+import ua.krykhta.domain.endAfter
 import ua.krykhta.ui.AppState
 import ua.krykhta.ui.Update
 import ua.krykhta.ui.decodeChildPhoto
@@ -72,6 +73,7 @@ fun CalendarScreen(
     onPhotoPicked: (Uri) -> Unit,
     onOpenTypes: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenStats: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
     val month by vm.month.collectAsStateWithLifecycle()
@@ -103,7 +105,9 @@ fun CalendarScreen(
                 Modifier.clip(RoundedCornerShape(50)).background(Nursery.Mint).clickable(onClick = onOpenTypes)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 style = MaterialTheme.typography.labelLarge,
+                color = Nursery.contentOn(Nursery.Mint),
             )
+            RoundButton("📊", Nursery.Paper, onOpenStats)
             RoundButton("⚙️", Nursery.Paper, onOpenSettings)
         }
         if (update != null) UpdateBanner(update, onUpdate)
@@ -131,7 +135,8 @@ fun CalendarScreen(
             onPrev = vm::prevMonth,
             onNext = vm::nextMonth,
         )
-        DayPanel(selectedDay, today, dayEvents, typesById, zone) { editing = Editing.Existing(it) }
+        val lastById = typeStates.associate { it.type.id to it.lastEventAt }
+        DayPanel(selectedDay, today, dayEvents, typesById, zone, monthEvents, { lastById[it] }) { editing = Editing.Existing(it) }
         NextReminders(typeStates, now, zone)
     }
 
@@ -142,8 +147,10 @@ fun CalendarScreen(
             day = selectedDay,
             types = types.filter { !it.hidden },
             initialTime = defaultEventTime(selectedDay, ZonedDateTime.now(zone)),
-            onSave = { typeId, time, note ->
-                journal.addEvent(typeId, selectedDay.atTime(time).atZone(zone).toInstant(), note, session.uid, session.role)
+            initialEnd = null,
+            onSave = { typeId, time, note, amount, end ->
+                val at = selectedDay.atTime(time).atZone(zone).toInstant()
+                journal.addEvent(typeId, at, note, session.uid, session.role, amount, end?.let { endAfter(at, it, zone) })
                 editing = null
             },
             onDelete = {},
@@ -154,9 +161,12 @@ fun CalendarScreen(
             day = e.event.at.atZone(zone).toLocalDate(),
             types = types.filter { !it.hidden || it.id == e.event.typeId },
             initialTime = e.event.at.atZone(zone).toLocalTime(),
-            onSave = { typeId, time, note ->
-                val day = e.event.at.atZone(zone).toLocalDate()
-                journal.updateEvent(e.event.copy(typeId = typeId, at = day.atTime(time).atZone(zone).toInstant(), note = note))
+            initialEnd = e.event.endAt?.atZone(zone)?.toLocalTime(),
+            onSave = { typeId, time, note, amount, end ->
+                val at = e.event.at.atZone(zone).toLocalDate().atTime(time).atZone(zone).toInstant()
+                journal.updateEvent(
+                    e.event.copy(typeId = typeId, at = at, note = note, amount = amount, endAt = end?.let { endAfter(at, it, zone) }),
+                )
                 editing = null
             },
             onDelete = {

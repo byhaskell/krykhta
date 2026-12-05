@@ -8,7 +8,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
 import ua.krykhta.domain.DEFAULT_TYPES
+import ua.krykhta.domain.HEIGHT
 import ua.krykhta.domain.LAXATIVE
+import ua.krykhta.domain.MEDICINE
+import ua.krykhta.domain.SLEEP
+import ua.krykhta.domain.WEIGHT
 import ua.krykhta.domain.TOILET
 import ua.krykhta.domain.TYPES_VERSION
 import ua.krykhta.domain.Family
@@ -44,7 +48,11 @@ class FamilyRepository(private val db: FirebaseFirestore) {
             ),
         )
         batch.set(db.collection("codes").document(code), mapOf("familyId" to ref.id))
-        DEFAULT_TYPES.forEach { batch.set(ref.collection("types").document(), it.toFirestore()) }
+        val typeRefs = DEFAULT_TYPES.map { ref.collection("types").document() }
+        val toiletId = typeRefs[DEFAULT_TYPES.indexOf(TOILET)].id
+        DEFAULT_TYPES.zip(typeRefs).forEach { (type, typeRef) ->
+            batch.set(typeRef, (if (type == LAXATIVE) type.copy(effectTypeId = toiletId) else type).toFirestore())
+        }
         batch.commit().await()
         return Family(ref.id, childName, code, listOf(uid), mapOf(uid to role), typesVersion = TYPES_VERSION)
     }
@@ -78,27 +86,43 @@ class FamilyRepository(private val db: FirebaseFirestore) {
         families.document(familyId).update("memberRoles.$uid", role.id)
     }
 
+    // Кожна зміна застосовується лише раз, щоб не перезаписати те, що батьки змінили самі.
     suspend fun upgradeTypes(family: Family) {
         if (family.typesVersion >= TYPES_VERSION) return
         val ref = families.document(family.id)
-        val types = ref.collection("types").get().await().documents.map { it.toEventType() }
+        val typesRef = ref.collection("types")
+        val types = typesRef.get().await().documents.map { it.toEventType() }
         val before2 = family.typesVersion < 2
+        val before3 = family.typesVersion < 3
+        val before4 = family.typesVersion < 4
+        val toiletId = types.firstOrNull { it.name == TOILET.name }?.id
         val batch = db.batch()
-        if (before2 && types.none { it.name == LAXATIVE.name }) {
-            val order = (types.maxOfOrNull { it.order } ?: -1) + 1
-            batch.set(ref.collection("types").document(), LAXATIVE.copy(order = order).toFirestore())
+        var order = (types.maxOfOrNull { it.order } ?: -1) + 1
+        val added = buildList {
+            if (before2) add(LAXATIVE)
+            if (before4) addAll(listOf(WEIGHT, HEIGHT))
+        }
+        added.filter { new -> types.none { it.name == new.name } }.forEach { new ->
+            val type = if (new == LAXATIVE) new.copy(effectTypeId = toiletId) else new
+            batch.set(typesRef.document(), type.copy(order = order++).toFirestore())
         }
         types.forEach { type ->
             val upgraded = when (type.name) {
                 TOILET.name -> type.copy(
                     rule = if (before2 && type.rule == ReminderRule.Off) TOILET.rule else type.rule,
-                    tags = type.tags.ifEmpty { TOILET.tags },
-                    quick = true,
+                    tags = if (before3) type.tags.ifEmpty { TOILET.tags } else type.tags,
+                    quick = before3 || type.quick,
                 )
-                LAXATIVE.name -> type.copy(quick = true)
+                LAXATIVE.name -> type.copy(
+                    quick = before3 || type.quick,
+                    unit = if (before4) type.unit ?: LAXATIVE.unit else type.unit,
+                    effectTypeId = if (before4) type.effectTypeId ?: toiletId else type.effectTypeId,
+                )
+                MEDICINE.name -> if (before4) type.copy(unit = type.unit ?: MEDICINE.unit) else type
+                SLEEP.name -> if (before4) type.copy(hasEnd = true) else type
                 else -> type
             }
-            if (upgraded != type) batch.set(ref.collection("types").document(type.id), upgraded.toFirestore())
+            if (upgraded != type) batch.set(typesRef.document(type.id), upgraded.toFirestore())
         }
         batch.update(ref, "typesVersion", TYPES_VERSION)
         batch.commit().await()

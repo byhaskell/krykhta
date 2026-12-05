@@ -1,4 +1,8 @@
 <resources>
     <color name="sky">#FFEAF4FF</color>
     <color name="ic_launcher_background">#FFB5A4FF</color>
+    <color name="widget_background">#FFEAF4FF</color>
+    <color name="widget_button">#FFFFFFFF</color>
+    <color name="widget_text">#FF2D2A4A</color>
+    <color name="widget_alert">#FFE5484D</color>
 </resources>

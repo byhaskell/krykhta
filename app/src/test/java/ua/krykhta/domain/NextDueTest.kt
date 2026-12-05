@@ -66,4 +66,23 @@ class NextDueTest {
             Instant.parse("2027-03-28T07:00:00Z"),
             due(ReminderRule.Days(1, "10:00"), kyiv("2027-03-27T10:00"), kyiv("2027-03-27T11:00")),
         )
+
+    @Test fun course_doseInsideCourse() =
+        assertEquals(
+            kyiv("2026-12-05T16:00"),
+            due(ReminderRule.Interval(8, "2026-12-05"), kyiv("2026-12-05T08:00"), kyiv("2026-12-05T09:00")),
+        )
+
+    @Test fun course_doseAfterLastDayIsNotDue() =
+        assertEquals(null, due(ReminderRule.Interval(8, "2026-12-05"), kyiv("2026-12-05T20:00"), kyiv("2026-12-05T21:00")))
+
+    @Test fun inCourse_untilEndOfLastDay() =
+        assertEquals(
+            listOf(true, false, true),
+            listOf(
+                inCourse(ReminderRule.Interval(8, "2026-12-05"), kyiv("2026-12-05T23:59"), kyivZone),
+                inCourse(ReminderRule.Interval(8, "2026-12-05"), kyiv("2026-12-06T00:00"), kyivZone),
+                inCourse(ReminderRule.Interval(8), kyiv("2030-01-01T00:00"), kyivZone),
+            ),
+        )
 }

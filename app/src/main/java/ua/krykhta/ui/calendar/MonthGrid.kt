@@ -161,7 +161,7 @@ private fun DayCell(
                 day.dayOfMonth.toString(),
                 fontFamily = Crayon,
                 fontSize = 17.sp,
-                color = Nursery.Ink,
+                color = if (fill.alpha == 0f) Nursery.Ink else Nursery.contentOn(fill),
             )
         }
         Row(
@@ -203,6 +203,6 @@ fun RoundButton(text: String, color: Color, onClick: () -> Unit) {
         Modifier.size(40.dp).clip(CircleShape).background(color).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, fontFamily = Crayon, fontSize = 22.sp, color = Nursery.Ink)
+        Text(text, fontFamily = Crayon, fontSize = 22.sp, color = Nursery.contentOn(color))
     }
 }

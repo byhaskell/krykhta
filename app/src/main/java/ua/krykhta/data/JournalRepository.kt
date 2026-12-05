@@ -66,12 +66,22 @@ class JournalRepository(db: FirebaseFirestore, familyId: String) {
     suspend fun latestEventAt(typeId: String): Instant? = latestQuery(typeId).get().await().latestAt()
 
     // UI не чекає Task: офлайн він завершується лише після синхронізації.
-    fun addEvent(typeId: String, at: Instant, note: String?, uid: String, role: Role): Task<Void> =
+    fun addEvent(
+        typeId: String,
+        at: Instant,
+        note: String?,
+        uid: String,
+        role: Role,
+        amount: Double? = null,
+        endAt: Instant? = null,
+    ): Task<Void> =
         events.document().set(
             mapOf(
                 "typeId" to typeId,
                 "at" to Timestamp(at),
                 "note" to note?.takeIf { it.isNotBlank() },
+                "amount" to amount,
+                "endAt" to endAt?.let(::Timestamp),
                 "byUid" to uid,
                 "byRole" to role.id,
                 "createdAt" to FieldValue.serverTimestamp(),
@@ -84,9 +94,17 @@ class JournalRepository(db: FirebaseFirestore, familyId: String) {
                 "typeId" to event.typeId,
                 "at" to Timestamp(event.at),
                 "note" to event.note?.takeIf { it.isNotBlank() },
+                "amount" to event.amount,
+                "endAt" to event.endAt?.let(::Timestamp),
             ),
         )
     }
+
+    // Індекс typeId ↑, at ↓ уже є, тож читаємо від нових і перевертаємо.
+    fun observeTypeEvents(typeId: String): Flow<List<Event>> =
+        events.whereEqualTo("typeId", typeId).orderBy("at", Query.Direction.DESCENDING)
+            .snapshots()
+            .map { it.documents.map { d -> d.toEvent() }.reversed() }
 
     fun deleteEvent(eventId: String) {
         events.document(eventId).delete()

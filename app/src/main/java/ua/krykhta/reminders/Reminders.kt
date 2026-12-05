@@ -12,6 +12,7 @@ class Reminders(
     private val store: ReminderStore,
     private val scheduler: AlarmScheduler,
     private val notifier: Notifier,
+    private val onChanged: (LocalState?) -> Unit,
 ) {
     suspend fun setFamily(familyId: String, uid: String, role: Role) {
         store.update { old ->
@@ -30,6 +31,7 @@ class Reminders(
         } ?: return
         resetIds.forEach(notifier::cancel)
         scheduleAll(state)
+        onChanged(state)
     }
 
     suspend fun onAlarm(typeId: String, basedOnMs: Long?, serverLatest: Result<Instant?>) {
@@ -47,6 +49,7 @@ class Reminders(
         val type = state.types.firstOrNull { it.id == typeId } ?: return
         if (newer != null) notifier.cancel(typeId) else notifier.show(type, now)
         scheduler.schedule(type, now, ZoneId.systemDefault(), state.quietNights)
+        onChanged(state)
     }
 
     suspend fun markDone(typeId: String, at: Instant) {
@@ -56,6 +59,7 @@ class Reminders(
         notifier.cancel(typeId)
         state.types.firstOrNull { it.id == typeId }
             ?.let { scheduler.schedule(it, Instant.now(), ZoneId.systemDefault(), state.quietNights) }
+        onChanged(state)
     }
 
     suspend fun quietNights(): Boolean = store.read()?.quietNights ?: false
@@ -72,6 +76,7 @@ class Reminders(
         store.read()?.types?.forEach { scheduler.cancel(it.id) }
         notifier.cancelAll()
         store.update { null }
+        onChanged(null)
     }
 
     private fun scheduleAll(state: LocalState) {

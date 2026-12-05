@@ -14,9 +14,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ua.krykhta.ui.calendar.CalendarScreen
 import ua.krykhta.ui.calendar.CalendarViewModel
+import ua.krykhta.ui.stats.StatsScreen
 import ua.krykhta.ui.types.TypesScreen
 
-private enum class Route { CALENDAR, TYPES, SETTINGS }
+private enum class Route { CALENDAR, TYPES, SETTINGS, STATS }
 
 @Composable
 fun FamilyRoot(session: AppState.InFamily, vm: AppViewModel) {
@@ -45,8 +46,10 @@ fun FamilyRoot(session: AppState.InFamily, vm: AppViewModel) {
             onPhotoPicked = vm::setPhoto,
             onOpenTypes = { route = Route.TYPES },
             onOpenSettings = { route = Route.SETTINGS },
+            onOpenStats = { route = Route.STATS },
         )
         Route.TYPES -> TypesScreen(typeStates.map { it.type }, journal, back)
         Route.SETTINGS -> SettingsScreen(session, family, vm, back)
+        Route.STATS -> StatsScreen(typeStates.map { it.type }, journal, calendarVm, back)
     }
 }

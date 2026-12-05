@@ -36,12 +36,6 @@ class Notifier(private val context: Context) {
         ) {
             return
         }
-        val done = PendingIntent.getBroadcast(
-            context,
-            type.id.hashCode(),
-            Intent(context, DoneReceiver::class.java).putExtra(EXTRA_TYPE_ID, type.id),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("${type.icon} ${type.name}")
@@ -50,7 +44,7 @@ class Notifier(private val context: Context) {
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .addAction(0, "Відмітити", done)
+            .addAction(0, "Відмітити", doneIntent(context, type.id))
             .build()
         manager.notify(type.id.hashCode(), notification)
     }
@@ -59,6 +53,13 @@ class Notifier(private val context: Context) {
 
     fun cancelAll() = manager.cancelAll()
 }
+
+fun doneIntent(context: Context, typeId: String): PendingIntent = PendingIntent.getBroadcast(
+    context,
+    typeId.hashCode(),
+    Intent(context, DoneReceiver::class.java).putExtra(EXTRA_TYPE_ID, typeId),
+    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+)
 
 fun openAppIntent(context: Context): PendingIntent =
     PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

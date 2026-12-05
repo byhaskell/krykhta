@@ -11,6 +11,7 @@ import ua.krykhta.reminders.AlarmScheduler
 import ua.krykhta.reminders.Notifier
 import ua.krykhta.reminders.ReminderStore
 import ua.krykhta.reminders.Reminders
+import ua.krykhta.widget.KrykhtaWidget
 
 class KrykhtaApp : Application() {
     // Уся історія має лишатися на телефоні, тож кеш без обмеження розміру.
@@ -28,7 +29,7 @@ class KrykhtaApp : Application() {
     val store by lazy { ReminderStore(this) }
     val scheduler by lazy { AlarmScheduler(this) }
     val notifier by lazy { Notifier(this) }
-    val reminders by lazy { Reminders(store, scheduler, notifier) }
+    val reminders by lazy { Reminders(store, scheduler, notifier) { KrykhtaWidget.update(this, it) } }
 
     override fun onCreate() {
         super.onCreate()

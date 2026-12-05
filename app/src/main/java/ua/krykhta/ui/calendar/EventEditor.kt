@@ -6,11 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -35,9 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ua.krykhta.domain.Event
 import ua.krykhta.domain.EventType
+import ua.krykhta.domain.formatAmount
+import ua.krykhta.domain.parseAmount
 import ua.krykhta.ui.theme.Nursery
 import java.time.LocalDate
 import java.time.LocalTime
@@ -49,14 +54,17 @@ fun EventEditor(
     day: LocalDate,
     types: List<EventType>,
     initialTime: LocalTime,
-    onSave: (typeId: String, time: LocalTime, note: String) -> Unit,
+    initialEnd: LocalTime?,
+    onSave: (typeId: String, time: LocalTime, note: String, amount: Double?, end: LocalTime?) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var typeId by remember { mutableStateOf(event?.typeId) }
     var time by remember { mutableStateOf(initialTime) }
     var note by remember { mutableStateOf(event?.note.orEmpty()) }
-    var pickTime by remember { mutableStateOf(false) }
+    var amount by remember { mutableStateOf(event?.amount?.let(::formatAmount).orEmpty()) }
+    var end by remember { mutableStateOf(initialEnd) }
+    var picking by remember { mutableStateOf<Picking?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -74,7 +82,8 @@ fun EventEditor(
             ) {
                 types.forEach { t -> TypeTile(t, selected = typeId == t.id) { typeId = t.id } }
             }
-            val tags = types.firstOrNull { it.id == typeId }?.tags.orEmpty()
+            val type = types.firstOrNull { it.id == typeId }
+            val tags = type?.tags.orEmpty()
             if (tags.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tags.forEach { tag ->
@@ -82,17 +91,39 @@ fun EventEditor(
                     }
                 }
             }
-            OutlinedButton(onClick = { pickTime = true }) { Text("Час: %02d:%02d".format(time.hour, time.minute)) }
+            if (type?.unit != null) {
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    label = { Text("Скільки, ${type.unit}") },
+                    isError = amount.isNotBlank() && parseAmount(amount) == null,
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                val startLabel = if (type?.hasEnd == true) "Початок" else "Час"
+                OutlinedButton(onClick = { picking = Picking.START }) { Text("$startLabel: ${clock(time)}") }
+                if (type?.hasEnd == true) {
+                    OutlinedButton(onClick = { picking = Picking.END }) { Text("Кінець: " + (end?.let(::clock) ?: "—")) }
+                    if (end != null) TextButton(onClick = { end = null }) { Text("Прибрати") }
+                }
+            }
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                label = { Text("Нотатка, наприклад «60 мл»") },
+                label = { Text("Нотатка") },
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(
-                onClick = { onSave(typeId!!, time, note) },
-                enabled = typeId != null,
+                onClick = {
+                    val hasEnd = type?.hasEnd == true
+                    onSave(typeId!!, time, note, type?.unit?.let { parseAmount(amount) }, end.takeIf { hasEnd })
+                },
+                enabled = typeId != null && (type?.unit == null || amount.isBlank() || parseAmount(amount) != null),
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             ) { Text("Записати", style = MaterialTheme.typography.titleMedium) }
             if (event != null) {
@@ -103,17 +134,19 @@ fun EventEditor(
         }
     }
 
-    if (pickTime) {
-        val state = rememberTimePickerState(time.hour, time.minute, is24Hour = true)
+    picking?.let { target ->
+        val initial = if (target == Picking.END) end ?: time else time
+        val state = rememberTimePickerState(initial.hour, initial.minute, is24Hour = true)
         AlertDialog(
-            onDismissRequest = { pickTime = false },
+            onDismissRequest = { picking = null },
             confirmButton = {
                 TextButton(onClick = {
-                    time = LocalTime.of(state.hour, state.minute)
-                    pickTime = false
+                    val picked = LocalTime.of(state.hour, state.minute)
+                    if (target == Picking.END) end = picked else time = picked
+                    picking = null
                 }) { Text("OK") }
             },
-            dismissButton = { TextButton(onClick = { pickTime = false }) { Text("Скасувати") } },
+            dismissButton = { TextButton(onClick = { picking = null }) { Text("Скасувати") } },
             text = { TimePicker(state) },
         )
     }
@@ -127,6 +160,10 @@ fun EventEditor(
         )
     }
 }
+
+private enum class Picking { START, END }
+
+private fun clock(time: LocalTime) = "%02d:%02d".format(time.hour, time.minute)
 
 @Composable
 private fun TypeTile(type: EventType, selected: Boolean, onClick: () -> Unit) {

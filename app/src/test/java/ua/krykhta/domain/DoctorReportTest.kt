@@ -53,4 +53,39 @@ class DoctorReportTest {
 
     @Test fun timesWord_ukrainianPlurals() =
         assertEquals(listOf("раз", "рази", "разів", "разів", "раз"), listOf(1, 3, 5, 12, 21).map(::timesWord))
+
+    @Test fun report_amountsDurationsAndEffect() {
+        val dosedLaxative = laxative.copy(unit = "мл", effectTypeId = "t")
+        val sleep = EventType("s", "Сон", "😴", false, 3, ReminderRule.Off, hasEnd = true)
+        fun sleepEvent(at: String, end: String) = event("s", at).copy(endAt = kyiv(end))
+        assertEquals(
+            """
+            Звіт Крихти: Мілана
+            28.11.2026 – 05.12.2026
+
+            🚽 Туалет: 1 раз
+            01.12 23:00
+
+            😴 Сон: 2 рази, разом 11 год 30 хв
+            02.12 21:00–06:30 (9 год 30 хв)
+            03.12 13:00–15:00 (2 год)
+
+            💧 Проносне: 2 рази, разом 7,5 мл
+            01.12 09:00 5 мл → 🚽 через 14 год
+            04.12 20:00 2,5 мл — лактулоза → 🚽 ще не було
+            """.trimIndent(),
+            doctorReport(
+                "Мілана",
+                listOf(dosedLaxative, toilet, sleep),
+                listOf(
+                    event("l", "2026-12-01T09:00").copy(amount = 5.0),
+                    event("t", "2026-12-01T23:00"),
+                    sleepEvent("2026-12-02T21:00", "2026-12-03T06:30"),
+                    sleepEvent("2026-12-03T13:00", "2026-12-03T15:00"),
+                    event("l", "2026-12-04T20:00", "лактулоза").copy(amount = 2.5),
+                ),
+                from, to, zone,
+            ),
+        )
+    }
 }

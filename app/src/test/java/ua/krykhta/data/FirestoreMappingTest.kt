@@ -5,7 +5,7 @@ import org.junit.Test
 import ua.krykhta.domain.ReminderRule
 
 class FirestoreMappingTest {
-    @Test fun roundTrip() = listOf(ReminderRule.Off, ReminderRule.Interval(3), ReminderRule.Days(2, "10:00"))
+    @Test fun roundTrip() = listOf(ReminderRule.Off, ReminderRule.Interval(3), ReminderRule.Interval(8, "2026-12-10"), ReminderRule.Days(2, "10:00"))
         .forEach { assertEquals(it, reminderRuleFrom(it.toFirestore())) }
 
     @Test fun firestoreLongIsAccepted() =

@@ -8,6 +8,7 @@ import java.util.Locale
 
 private val PERIOD = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 private val ENTRY = DateTimeFormatter.ofPattern("dd.MM HH:mm")
+private val TIME = DateTimeFormatter.ofPattern("HH:mm")
 
 fun timesWord(n: Int): String = when {
     n % 10 == 1 && n % 100 != 11 -> "раз"
@@ -34,16 +35,40 @@ fun doctorReport(
 ): String {
     val header = "Звіт Крихти: $childName\n${PERIOD.format(from)} – ${PERIOD.format(to)}"
     val byType = events.groupBy { it.typeId }
+    val typesById = types.associateBy { it.id }
     val sections = types.sortedBy { it.order }.mapNotNull { type ->
         val list = byType[type.id]?.sortedBy { it.at } ?: return@mapNotNull null
         buildList {
-            add("${type.icon} ${type.name}: ${list.size} ${timesWord(list.size)}")
+            add("${type.icon} ${type.name}: ${list.size} ${timesWord(list.size)}" + totalSuffix(type, list))
             if (type.rule is ReminderRule.Days && list.size >= 2) {
                 val gaps = list.zipWithNext { a, b -> Duration.between(a.at, b.at).toMinutes() / (24 * 60.0) }
                 add("Проміжок між разами: у середньому ${daysLabel(gaps.average())}, найдовший ${daysLabel(gaps.max())}")
             }
-            list.forEach { e -> add(ENTRY.format(e.at.atZone(zone)) + (e.note?.let { " — $it" } ?: "")) }
+            val effectType = type.effectTypeId?.let(typesById::get)
+            list.forEach { e ->
+                val effect = effectType?.let { t ->
+                    " → ${t.icon} " + (effectAfter(e, events, t.id)?.let(::effectText) ?: "ще не було")
+                }
+                add(entryText(e, type, zone) + effect.orEmpty())
+            }
         }.joinToString("\n")
     }
     return if (sections.isEmpty()) "$header\n\nЗа цей період записів немає." else "$header\n\n" + sections.joinToString("\n\n")
+}
+
+private fun totalSuffix(type: EventType, events: List<Event>): String {
+    val amounts = events.mapNotNull { it.amount }
+    val total = totalDuration(events)
+    return when {
+        amounts.isNotEmpty() -> ", разом ${amountText(amounts.sum(), type.unit)}"
+        !total.isZero -> ", разом ${durationText(total)}"
+        else -> ""
+    }
+}
+
+private fun entryText(event: Event, type: EventType, zone: ZoneId): String = buildString {
+    append(ENTRY.format(event.at.atZone(zone)))
+    event.endAt?.let { end -> append("–" + TIME.format(end.atZone(zone)) + " (" + durationText(Duration.between(event.at, end)) + ")") }
+    event.amount?.let { append(" " + amountText(it, type.unit)) }
+    event.note?.let { append(" — $it") }
 }

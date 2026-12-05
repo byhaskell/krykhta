@@ -206,7 +206,7 @@ fun SettingsScreen(session: AppState.InFamily, family: Family, vm: AppViewModel,
 }
 
 @Composable
-private fun Section(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(title: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Nursery.Paper).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -224,6 +224,6 @@ private fun Pill(text: String, color: Color, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 10.dp),
         style = MaterialTheme.typography.labelLarge,
         fontSize = 15.sp,
-        color = Nursery.Ink,
+        color = Nursery.contentOn(color),
     )
 }

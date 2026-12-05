@@ -30,6 +30,10 @@ data class EventType(
     val rule: ReminderRule,
     val tags: List<String> = emptyList(),
     val quick: Boolean = false,
+    val unit: String? = null,
+    val hasEnd: Boolean = false,
+    // Тип, на який чекаємо після цієї події: після проносного — туалет.
+    val effectTypeId: String? = null,
 )
 
 fun parseTags(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -45,6 +49,8 @@ data class Event(
     val note: String?,
     val byUid: String,
     val byRole: Role,
+    val amount: Double? = null,
+    val endAt: Instant? = null,
 )
 
 data class TypeState(val type: EventType, val lastEventAt: Instant?)
@@ -56,23 +62,30 @@ fun TypeState.toSnapshot() = TypeSnapshot(
     hidden = type.hidden,
     rule = type.rule,
     lastEventAtMs = lastEventAt?.toEpochMilli(),
+    quick = type.quick,
 )
 
 // Збільшити, коли змінюється набір типів за замовчуванням: старі сім'ї отримають оновлення при вході.
-const val TYPES_VERSION = 3
+const val TYPES_VERSION = 4
 
 val TOILET = EventType(
     "", "Туалет", "🚽", hidden = false, order = 2, rule = ReminderRule.Days(3, "10:00"),
     tags = listOf("твердий", "нормальний", "рідкий"), quick = true,
 )
-val LAXATIVE = EventType("", "Проносне", "💧", hidden = false, order = 6, rule = ReminderRule.Off, quick = true)
+val LAXATIVE = EventType("", "Проносне", "💧", hidden = false, order = 6, rule = ReminderRule.Off, quick = true, unit = "мл")
+val MEDICINE = EventType("", "Ліки", "💊", hidden = false, order = 1, rule = ReminderRule.Off, unit = "мл")
+val SLEEP = EventType("", "Сон", "😴", hidden = false, order = 3, rule = ReminderRule.Off, hasEnd = true)
+val WEIGHT = EventType("", "Вага", "⚖️", hidden = false, order = 7, rule = ReminderRule.Off, unit = "кг")
+val HEIGHT = EventType("", "Зріст", "📏", hidden = false, order = 8, rule = ReminderRule.Off, unit = "см")
 
 val DEFAULT_TYPES = listOf(
     EventType("", "Годування", "🍼", hidden = false, order = 0, rule = ReminderRule.Off),
-    EventType("", "Ліки", "💊", hidden = false, order = 1, rule = ReminderRule.Off),
+    MEDICINE,
     TOILET,
-    EventType("", "Сон", "😴", hidden = false, order = 3, rule = ReminderRule.Off),
+    SLEEP,
     EventType("", "Купання", "🛁", hidden = false, order = 4, rule = ReminderRule.Off),
     EventType("", "Температура", "🌡️", hidden = false, order = 5, rule = ReminderRule.Off),
     LAXATIVE,
+    WEIGHT,
+    HEIGHT,
 )

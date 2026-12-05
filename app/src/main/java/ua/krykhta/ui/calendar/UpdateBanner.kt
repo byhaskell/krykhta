@@ -53,6 +53,7 @@ fun UpdateBanner(update: Update, onClick: () -> Unit) {
                 Modifier.clip(RoundedCornerShape(50)).background(Nursery.Sun).clickable(onClick = onClick)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 style = MaterialTheme.typography.labelLarge,
+                color = Nursery.contentOn(Nursery.Sun),
             )
         }
     }

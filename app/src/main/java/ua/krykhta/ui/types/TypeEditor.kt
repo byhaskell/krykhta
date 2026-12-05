@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ua.krykhta.domain.COURSE_DAYS
 import ua.krykhta.domain.DAYS_OPTIONS
 import ua.krykhta.domain.EMOJI
 import ua.krykhta.domain.EventType
@@ -44,19 +45,24 @@ import ua.krykhta.domain.INTERVAL_HOURS
 import ua.krykhta.domain.ReminderRule
 import ua.krykhta.domain.dayWord
 import ua.krykhta.domain.parseTags
+import ua.krykhta.ui.calendar.formatDay
+import java.time.LocalDate
 import java.time.LocalTime
 
 private const val DEFAULT_TIME = "10:00"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TypeEditor(type: EventType, onSave: (EventType) -> Unit, onDismiss: () -> Unit) {
+fun TypeEditor(type: EventType, types: List<EventType>, onSave: (EventType) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf(type.name) }
     var icon by remember { mutableStateOf(type.icon.ifEmpty { EMOJI.first() }) }
     var hidden by remember { mutableStateOf(type.hidden) }
     var rule by remember { mutableStateOf(type.rule) }
     var tags by remember { mutableStateOf(type.tags.joinToString(", ")) }
     var quick by remember { mutableStateOf(type.quick) }
+    var unit by remember { mutableStateOf(type.unit.orEmpty()) }
+    var hasEnd by remember { mutableStateOf(type.hasEnd) }
+    var effectTypeId by remember { mutableStateOf(type.effectTypeId) }
     var pickTime by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -105,6 +111,36 @@ fun TypeEditor(type: EventType, onSave: (EventType) -> Unit, onDismiss: () -> Un
                 placeholder = { Text("твердий, нормальний, рідкий") },
                 modifier = Modifier.fillMaxWidth(),
             )
+            OutlinedTextField(
+                value = unit,
+                onValueChange = { unit = it },
+                label = { Text("Одиниця дози чи виміру") },
+                placeholder = { Text("мл, кг, см, саше") },
+                supportingText = { Text("Тоді в записі з'явиться поле «скільки»") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Має початок і кінець")
+                    Text(
+                        "Як сон: видно тривалість і суму за добу",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = hasEnd, onCheckedChange = { hasEnd = it })
+            }
+            val others = types.filter { it.id != type.id && !it.hidden }.sortedBy { it.order }
+            if (others.isNotEmpty()) {
+                Text("Показувати, через скільки після цього було", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(effectTypeId == null, { effectTypeId = null }, { Text("Не треба") })
+                    others.forEach { t ->
+                        FilterChip(effectTypeId == t.id, { effectTypeId = t.id }, { Text("${t.icon} ${t.name}") })
+                    }
+                }
+            }
 
             Text("Нагадування", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -114,9 +150,27 @@ fun TypeEditor(type: EventType, onSave: (EventType) -> Unit, onDismiss: () -> Un
             }
             when (val r = rule) {
                 ReminderRule.Off -> Unit
-                is ReminderRule.Interval -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    INTERVAL_HOURS.forEach { h ->
-                        FilterChip(r.hours == h, { rule = ReminderRule.Interval(h) }, { Text("$h год") })
+                is ReminderRule.Interval -> {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        INTERVAL_HOURS.forEach { h ->
+                            FilterChip(r.hours == h, { rule = r.copy(hours = h) }, { Text("$h год") })
+                        }
+                    }
+                    Text("Курс", style = MaterialTheme.typography.titleSmall)
+                    val today = LocalDate.now()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(r.until == null, { rule = r.copy(until = null) }, { Text("Без кінця") })
+                        COURSE_DAYS.forEach { d ->
+                            val until = today.plusDays(d - 1L).toString()
+                            FilterChip(r.until == until, { rule = r.copy(until = until) }, { Text("$d ${dayWord(d)}") })
+                        }
+                    }
+                    r.until?.let {
+                        Text(
+                            "Нагадування вимкнуться після ${formatDay(LocalDate.parse(it))}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 is ReminderRule.Days -> {
@@ -131,7 +185,12 @@ fun TypeEditor(type: EventType, onSave: (EventType) -> Unit, onDismiss: () -> Un
 
             Button(
                 onClick = {
-                    onSave(type.copy(name = name.trim(), icon = icon, hidden = hidden, rule = rule, tags = parseTags(tags), quick = quick))
+                    onSave(
+                        type.copy(
+                            name = name.trim(), icon = icon, hidden = hidden, rule = rule, tags = parseTags(tags), quick = quick,
+                            unit = unit.trim().ifEmpty { null }, hasEnd = hasEnd, effectTypeId = effectTypeId,
+                        ),
+                    )
                 },
                 enabled = name.isNotBlank(),
             ) { Text("Зберегти") }

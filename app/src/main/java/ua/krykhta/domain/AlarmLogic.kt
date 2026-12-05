@@ -14,6 +14,7 @@ data class TypeSnapshot(
     val rule: ReminderRule,
     val lastEventAtMs: Long?,
     val repeatAtMs: Long? = null,
+    val quick: Boolean = false,
 )
 
 fun alarmAt(due: Instant?, repeatAt: Instant?, now: Instant): Instant? = when {

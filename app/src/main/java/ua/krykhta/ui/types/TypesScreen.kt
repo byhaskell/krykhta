@@ -29,11 +29,13 @@ import ua.krykhta.domain.ReminderRule
 import ua.krykhta.domain.dayWord
 import ua.krykhta.ui.calendar.RoundButton
 import ua.krykhta.ui.calendar.Sticker
+import ua.krykhta.ui.calendar.formatDay
 import ua.krykhta.ui.theme.Nursery
+import java.time.LocalDate
 
 fun ruleLabel(rule: ReminderRule): String = when (rule) {
     ReminderRule.Off -> "Без нагадувань"
-    is ReminderRule.Interval -> "Кожні ${rule.hours} год"
+    is ReminderRule.Interval -> "Кожні ${rule.hours} год" + rule.until?.let { ", курс до ${formatDay(LocalDate.parse(it))}" }.orEmpty()
     is ReminderRule.Days -> "Нагадати, якщо не було ${rule.days} ${dayWord(rule.days)}, о ${rule.time}"
 }
 
@@ -81,6 +83,7 @@ fun TypesScreen(types: List<EventType>, journal: JournalRepository, onBack: () -
     editing?.let { type ->
         TypeEditor(
             type = type,
+            types = types,
             onSave = {
                 journal.saveType(it)
                 editing = null

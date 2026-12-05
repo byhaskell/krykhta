@@ -22,6 +22,12 @@ import ua.krykhta.domain.EventType
 import ua.krykhta.domain.ReminderRule
 import ua.krykhta.domain.Role
 import ua.krykhta.domain.TypeState
+import ua.krykhta.domain.amountText
+import ua.krykhta.domain.duration
+import ua.krykhta.domain.durationText
+import ua.krykhta.domain.effectAfter
+import ua.krykhta.domain.effectText
+import ua.krykhta.domain.totalDuration
 import ua.krykhta.domain.nextDue
 import ua.krykhta.ui.theme.Crayon
 import ua.krykhta.ui.theme.Nursery
@@ -36,6 +42,8 @@ fun DayPanel(
     events: List<Event>,
     typesById: Map<String, EventType>,
     zone: ZoneId,
+    monthEvents: List<Event>,
+    lastEventAt: (typeId: String) -> Instant?,
     onEventClick: (Event) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -46,8 +54,16 @@ fun DayPanel(
         if (events.isEmpty()) {
             Text("Торкніться дня в календарі, щоб записати подію.", color = Nursery.Muted)
         }
+        events.groupBy { it.typeId }.forEach { (typeId, list) ->
+            val type = typesById[typeId] ?: return@forEach
+            val total = totalDuration(list)
+            if (type.hasEnd && !total.isZero) {
+                Text("${type.icon} ${type.name} за добу: ${durationText(total)}", style = MaterialTheme.typography.titleSmall)
+            }
+        }
         events.sortedBy { it.at }.forEach { event ->
             val type = typesById[event.typeId]
+            val effect = type?.effectTypeId?.let { effectId -> effectLine(event, monthEvents, typesById[effectId], lastEventAt(effectId)) }
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -61,14 +77,29 @@ fun DayPanel(
                 Sticker(type?.icon.orEmpty(), Nursery.sticker(type?.order ?: 0), 40.dp)
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(formatTime(event.at, zone), fontFamily = Crayon, fontSize = 20.sp)
+                        val end = event.endAt?.let { "–" + formatTime(it, zone) }.orEmpty()
+                        Text(formatTime(event.at, zone) + end, fontFamily = Crayon, fontSize = 20.sp)
                         Text(type?.name.orEmpty(), style = MaterialTheme.typography.titleSmall)
+                        event.amount?.let { Text(amountText(it, type?.unit), style = MaterialTheme.typography.titleSmall) }
                     }
-                    event.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Nursery.Muted) }
+                    listOfNotNull(event.duration()?.let(::durationText), event.note, effect).forEach {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = Nursery.Muted)
+                    }
                 }
                 RolePill(event.byRole)
             }
         }
+    }
+}
+
+// Наступна подія може бути вже в іншому місяці: тоді нічого не показуємо.
+private fun effectLine(event: Event, monthEvents: List<Event>, effectType: EventType?, effectLastAt: Instant?): String? {
+    effectType ?: return null
+    val after = effectAfter(event, monthEvents, effectType.id)
+    return when {
+        after != null -> "${effectType.icon} ${effectText(after)}"
+        effectLastAt == null || effectLastAt <= event.at -> "${effectType.icon} ще не було"
+        else -> null
     }
 }
 
@@ -79,6 +110,7 @@ private fun RolePill(role: Role) {
         role.label,
         Modifier.clip(RoundedCornerShape(50)).background(color).padding(horizontal = 10.dp, vertical = 4.dp),
         style = MaterialTheme.typography.labelMedium,
+        color = Nursery.contentOn(color),
     )
 }
 
@@ -97,10 +129,11 @@ fun NextReminders(typeStates: List<TypeState>, now: Instant, zone: ZoneId) {
                 val overdue = due <= now
                 val dueDay = due.atZone(zone).toLocalDate()
                 val dayPart = if (dueDay == today) "" else "${formatDay(dueDay)} "
+                val background = if (overdue) MaterialTheme.colorScheme.error else Nursery.Paper
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(if (overdue) MaterialTheme.colorScheme.error else Nursery.Paper)
+                        .background(background)
                         .padding(start = 4.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -109,7 +142,7 @@ fun NextReminders(typeStates: List<TypeState>, now: Instant, zone: ZoneId) {
                     Text(
                         "${dayPart}о ${formatTime(due, zone)}",
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (overdue) Nursery.Paper else Nursery.Ink,
+                        color = Nursery.contentOn(background),
                     )
                 }
             }
