@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import android.provider.Settings
 import androidx.compose.foundation.background
@@ -33,6 +34,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
@@ -107,7 +111,7 @@ fun CalendarScreen(
                 style = MaterialTheme.typography.labelLarge,
                 color = Nursery.contentOn(Nursery.Mint),
             )
-            RoundButton("📊", Nursery.Paper, onOpenStats)
+            StatsButton(onOpenStats)
             RoundButton("⚙️", Nursery.Paper, onOpenSettings)
         }
         if (update != null) UpdateBanner(update, onUpdate)
@@ -187,6 +191,24 @@ private fun WarningBanner(text: String, action: String, intent: Intent) {
     ) {
         Text(text)
         TextButton(onClick = { context.startActivity(intent) }) { Text(action) }
+    }
+}
+
+private val STATS_BARS = listOf(Nursery.Mint to 0.45f, Nursery.Sun to 0.8f, Nursery.Bubblegum to 0.6f)
+
+@Composable
+private fun StatsButton(onClick: () -> Unit) {
+    Canvas(Modifier.size(40.dp).clip(CircleShape).background(Nursery.Paper).clickable(onClick = onClick)) {
+        val barWidth = 6.dp.toPx()
+        val gap = 3.dp.toPx()
+        val bottom = size.height - 11.dp.toPx()
+        val maxHeight = size.height - 22.dp.toPx()
+        var left = (size.width - STATS_BARS.size * barWidth - (STATS_BARS.size - 1) * gap) / 2
+        STATS_BARS.forEach { (color, share) ->
+            val height = maxHeight * share
+            drawRoundRect(color, Offset(left, bottom - height), Size(barWidth, height), CornerRadius(barWidth / 2))
+            left += barWidth + gap
+        }
     }
 }
 
