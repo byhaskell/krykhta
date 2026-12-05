@@ -28,7 +28,15 @@ data class EventType(
     val hidden: Boolean,
     val order: Int,
     val rule: ReminderRule,
+    val tags: List<String> = emptyList(),
+    val quick: Boolean = false,
 )
+
+fun parseTags(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+// Лаунчери показують у меню іконки щонайбільше 4–5 ярликів.
+fun quickTypes(types: List<EventType>): List<EventType> =
+    types.filter { it.quick && !it.hidden }.sortedBy { it.order }.take(4)
 
 data class Event(
     val id: String,
@@ -51,10 +59,13 @@ fun TypeState.toSnapshot() = TypeSnapshot(
 )
 
 // Збільшити, коли змінюється набір типів за замовчуванням: старі сім'ї отримають оновлення при вході.
-const val TYPES_VERSION = 2
+const val TYPES_VERSION = 3
 
-val TOILET = EventType("", "Туалет", "🚽", hidden = false, order = 2, rule = ReminderRule.Days(3, "10:00"))
-val LAXATIVE = EventType("", "Проносне", "💧", hidden = false, order = 6, rule = ReminderRule.Off)
+val TOILET = EventType(
+    "", "Туалет", "🚽", hidden = false, order = 2, rule = ReminderRule.Days(3, "10:00"),
+    tags = listOf("твердий", "нормальний", "рідкий"), quick = true,
+)
+val LAXATIVE = EventType("", "Проносне", "💧", hidden = false, order = 6, rule = ReminderRule.Off, quick = true)
 
 val DEFAULT_TYPES = listOf(
     EventType("", "Годування", "🍼", hidden = false, order = 0, rule = ReminderRule.Off),

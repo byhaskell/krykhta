@@ -2,6 +2,8 @@ package ua.krykhta.domain
 
 import kotlinx.serialization.Serializable
 import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 
 @Serializable
 data class TypeSnapshot(
@@ -18,6 +20,19 @@ fun alarmAt(due: Instant?, repeatAt: Instant?, now: Instant): Instant? = when {
     repeatAt != null -> maxOf(repeatAt, now)
     due != null -> maxOf(due, now)
     else -> null
+}
+
+private val QUIET_FROM = LocalTime.of(22, 0)
+private val QUIET_UNTIL = LocalTime.of(7, 0)
+
+fun outsideQuietHours(at: Instant, zone: ZoneId): Instant {
+    val local = at.atZone(zone)
+    val time = local.toLocalTime()
+    return when {
+        time >= QUIET_FROM -> local.toLocalDate().plusDays(1).atTime(QUIET_UNTIL).atZone(zone).toInstant()
+        time < QUIET_UNTIL -> local.toLocalDate().atTime(QUIET_UNTIL).atZone(zone).toInstant()
+        else -> at
+    }
 }
 
 // Сховище тримає мілісекунди, а Firestore повертає мікросекунди.

@@ -47,6 +47,8 @@ fun DocumentSnapshot.toEventType() = EventType(
     hidden = getBoolean("hidden") ?: false,
     order = getLong("order")?.toInt() ?: 0,
     rule = reminderRuleFrom(get("reminder") as? Map<String, Any?>),
+    tags = (get("tags") as? List<*>).orEmpty().filterIsInstance<String>(),
+    quick = getBoolean("quick") ?: false,
 )
 
 fun DocumentSnapshot.toEvent() = Event(
@@ -64,4 +66,6 @@ fun EventType.toFirestore(): Map<String, Any> = mapOf(
     "hidden" to hidden,
     "order" to order,
     "reminder" to rule.toFirestore(),
+    "tags" to tags,
+    "quick" to quick,
 )

@@ -46,7 +46,7 @@ class Reminders(
         } ?: return
         val type = state.types.firstOrNull { it.id == typeId } ?: return
         if (newer != null) notifier.cancel(typeId) else notifier.show(type, now)
-        scheduler.schedule(type, now, ZoneId.systemDefault())
+        scheduler.schedule(type, now, ZoneId.systemDefault(), state.quietNights)
     }
 
     suspend fun markDone(typeId: String, at: Instant) {
@@ -54,7 +54,14 @@ class Reminders(
             s?.withType(typeId) { it.copy(lastEventAtMs = at.toEpochMilli(), repeatAtMs = null) }
         } ?: return
         notifier.cancel(typeId)
-        state.types.firstOrNull { it.id == typeId }?.let { scheduler.schedule(it, Instant.now(), ZoneId.systemDefault()) }
+        state.types.firstOrNull { it.id == typeId }
+            ?.let { scheduler.schedule(it, Instant.now(), ZoneId.systemDefault(), state.quietNights) }
+    }
+
+    suspend fun quietNights(): Boolean = store.read()?.quietNights ?: false
+
+    suspend fun setQuietNights(enabled: Boolean) {
+        store.update { it?.copy(quietNights = enabled) }?.let(::scheduleAll)
     }
 
     suspend fun rescheduleAll() {
@@ -70,6 +77,6 @@ class Reminders(
     private fun scheduleAll(state: LocalState) {
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
-        state.types.forEach { scheduler.schedule(it, now, zone) }
+        state.types.forEach { scheduler.schedule(it, now, zone, state.quietNights) }
     }
 }

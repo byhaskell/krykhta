@@ -25,14 +25,20 @@ import ua.krykhta.data.JoinException
 import ua.krykhta.data.JournalRepository
 import ua.krykhta.domain.Family
 import ua.krykhta.domain.Role
+import ua.krykhta.domain.doctorReport
 import ua.krykhta.domain.TypeState
 import ua.krykhta.domain.toSnapshot
+import ua.krykhta.quickadd.removeQuickShortcuts
+import ua.krykhta.quickadd.updateQuickShortcuts
 import ua.krykhta.reminders.SyncWorker
 import ua.krykhta.update.downloadApk
 import ua.krykhta.update.fetchLatestVersion
 import ua.krykhta.update.installApk
 import ua.krykhta.update.installedVersionCode
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 sealed interface AppState {
     data object Loading : AppState
@@ -70,7 +76,10 @@ class AppViewModel(private val app: KrykhtaApp) : ViewModel() {
                 app.reminders.setFamily(s.family.id, s.uid, s.role)
                 SyncWorker.enqueue(app)
                 journal(s.family.id).observeTypeStates()
-                    .onEach { states -> app.reminders.sync(states.map { it.toSnapshot() }) }
+                    .onEach { states ->
+                        app.reminders.sync(states.map { it.toSnapshot() })
+                        updateQuickShortcuts(app, states.map { it.type })
+                    }
                     .catch { emit(emptyList()) }
             } else {
                 flowOf(emptyList())
@@ -88,6 +97,35 @@ class AppViewModel(private val app: KrykhtaApp) : ViewModel() {
         val familyId = (state.value as AppState.InFamily).family.id
         val photo = withContext(Dispatchers.Default) { encodeChildPhoto(app, uri) }
         app.families.setPhoto(familyId, photo)
+    }
+
+    fun setChildName(name: String) {
+        app.families.setChildName((state.value as AppState.InFamily).family.id, name.trim())
+    }
+
+    fun removePhoto() {
+        app.families.setPhoto((state.value as AppState.InFamily).family.id, null)
+    }
+
+    fun setRole(role: Role) {
+        val s = state.value as AppState.InFamily
+        app.families.setRole(s.family.id, s.uid, role)
+        _state.value = s.copy(role = role)
+    }
+
+    suspend fun quietNights(): Boolean = app.reminders.quietNights()
+
+    fun setQuietNights(enabled: Boolean) {
+        viewModelScope.launch { app.reminders.setQuietNights(enabled) }
+    }
+
+    suspend fun buildDoctorReport(childName: String, days: Int): String {
+        val s = state.value as AppState.InFamily
+        val zone = ZoneId.systemDefault()
+        val to = LocalDate.now(zone)
+        val from = to.minusDays(days - 1L)
+        val events = journal(s.family.id).fetchRange(from.atStartOfDay(zone).toInstant(), Instant.now())
+        return doctorReport(childName, typeStates.value.map { it.type }, events, from, to, zone)
     }
 
     init {
@@ -133,6 +171,7 @@ class AppViewModel(private val app: KrykhtaApp) : ViewModel() {
         val s = state.value as AppState.InFamily
         app.families.leaveFamily(s.family.id, s.uid)
         app.reminders.clear()
+        removeQuickShortcuts(app)
         SyncWorker.cancel(app)
         _state.value = AppState.NoFamily(s.uid)
     }

@@ -43,6 +43,7 @@ import ua.krykhta.domain.EventType
 import ua.krykhta.domain.INTERVAL_HOURS
 import ua.krykhta.domain.ReminderRule
 import ua.krykhta.domain.dayWord
+import ua.krykhta.domain.parseTags
 import java.time.LocalTime
 
 private const val DEFAULT_TIME = "10:00"
@@ -54,6 +55,8 @@ fun TypeEditor(type: EventType, onSave: (EventType) -> Unit, onDismiss: () -> Un
     var icon by remember { mutableStateOf(type.icon.ifEmpty { EMOJI.first() }) }
     var hidden by remember { mutableStateOf(type.hidden) }
     var rule by remember { mutableStateOf(type.rule) }
+    var tags by remember { mutableStateOf(type.tags.joinToString(", ")) }
+    var quick by remember { mutableStateOf(type.quick) }
     var pickTime by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -84,6 +87,24 @@ fun TypeEditor(type: EventType, onSave: (EventType) -> Unit, onDismiss: () -> Un
                 Text("Приховати", Modifier.weight(1f))
                 Switch(checked = hidden, onCheckedChange = { hidden = it })
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("У швидкому записі")
+                    Text(
+                        "Довге натискання на іконку Крихти, до 4 типів",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = quick, onCheckedChange = { quick = it })
+            }
+            OutlinedTextField(
+                value = tags,
+                onValueChange = { tags = it },
+                label = { Text("Швидкі позначки через кому") },
+                placeholder = { Text("твердий, нормальний, рідкий") },
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             Text("Нагадування", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -109,7 +130,9 @@ fun TypeEditor(type: EventType, onSave: (EventType) -> Unit, onDismiss: () -> Un
             }
 
             Button(
-                onClick = { onSave(type.copy(name = name.trim(), icon = icon, hidden = hidden, rule = rule)) },
+                onClick = {
+                    onSave(type.copy(name = name.trim(), icon = icon, hidden = hidden, rule = rule, tags = parseTags(tags), quick = quick))
+                },
                 enabled = name.isNotBlank(),
             ) { Text("Зберегти") }
         }

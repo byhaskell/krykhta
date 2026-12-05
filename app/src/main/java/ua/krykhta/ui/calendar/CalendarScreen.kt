@@ -121,6 +121,7 @@ fun CalendarScreen(
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${LocalContext.current.packageName}".toUri()),
             )
         }
+        SinceCards(typeStates, now, zone)
         MonthGrid(
             month, selectedDay, today, monthEvents, types, zone,
             onDayClick = {
@@ -180,7 +181,7 @@ private fun WarningBanner(text: String, action: String, intent: Intent) {
 }
 
 @Composable
-private fun ChildAvatar(photo: String?, onPicked: (Uri) -> Unit) {
+fun ChildAvatar(photo: String?, onPicked: (Uri) -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onPicked) }
     val image = remember(photo) { photo?.let(::decodeChildPhoto) }
     Box(

@@ -66,21 +66,39 @@ class FamilyRepository(private val db: FirebaseFirestore) {
     fun observeFamily(familyId: String): Flow<Family> =
         families.document(familyId).snapshots().map { it.toFamily() }
 
-    fun setPhoto(familyId: String, photo: String) {
-        families.document(familyId).update("photo", photo)
+    fun setPhoto(familyId: String, photo: String?) {
+        families.document(familyId).update("photo", photo ?: FieldValue.delete())
+    }
+
+    fun setChildName(familyId: String, childName: String) {
+        families.document(familyId).update("childName", childName)
+    }
+
+    fun setRole(familyId: String, uid: String, role: Role) {
+        families.document(familyId).update("memberRoles.$uid", role.id)
     }
 
     suspend fun upgradeTypes(family: Family) {
         if (family.typesVersion >= TYPES_VERSION) return
         val ref = families.document(family.id)
         val types = ref.collection("types").get().await().documents.map { it.toEventType() }
+        val before2 = family.typesVersion < 2
         val batch = db.batch()
-        if (types.none { it.name == LAXATIVE.name }) {
+        if (before2 && types.none { it.name == LAXATIVE.name }) {
             val order = (types.maxOfOrNull { it.order } ?: -1) + 1
             batch.set(ref.collection("types").document(), LAXATIVE.copy(order = order).toFirestore())
         }
-        types.firstOrNull { it.name == TOILET.name && it.rule == ReminderRule.Off }?.let {
-            batch.set(ref.collection("types").document(it.id), it.copy(rule = TOILET.rule).toFirestore())
+        types.forEach { type ->
+            val upgraded = when (type.name) {
+                TOILET.name -> type.copy(
+                    rule = if (before2 && type.rule == ReminderRule.Off) TOILET.rule else type.rule,
+                    tags = type.tags.ifEmpty { TOILET.tags },
+                    quick = true,
+                )
+                LAXATIVE.name -> type.copy(quick = true)
+                else -> type
+            }
+            if (upgraded != type) batch.set(ref.collection("types").document(type.id), upgraded.toFirestore())
         }
         batch.update(ref, "typesVersion", TYPES_VERSION)
         batch.commit().await()

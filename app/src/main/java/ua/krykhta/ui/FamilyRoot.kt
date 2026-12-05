@@ -47,10 +47,6 @@ fun FamilyRoot(session: AppState.InFamily, vm: AppViewModel) {
             onOpenSettings = { route = Route.SETTINGS },
         )
         Route.TYPES -> TypesScreen(typeStates.map { it.type }, journal, back)
-        Route.SETTINGS -> {
-            val busy by vm.busy.collectAsStateWithLifecycle()
-            val error by vm.error.collectAsStateWithLifecycle()
-            SettingsScreen(session, busy, error, vm::leave, back)
-        }
+        Route.SETTINGS -> SettingsScreen(session, family, vm, back)
     }
 }

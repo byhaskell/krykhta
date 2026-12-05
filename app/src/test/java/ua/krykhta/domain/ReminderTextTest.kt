@@ -42,4 +42,15 @@ class ReminderTextTest {
         assertEquals(Duration.ofMinutes(15), repeatEvery(ReminderRule.Interval(2)))
 
     @Test fun daysOptions_upToAWeek() = assertEquals((1..7).toList(), DAYS_OPTIONS)
+
+    @Test fun since_neverRecorded() = assertEquals("ще не було", sinceText(null, kyiv("2026-12-04T10:00"), zone))
+
+    @Test fun since_sameCalendarDay() =
+        assertEquals("сьогодні", sinceText(kyiv("2026-12-04T00:10"), kyiv("2026-12-04T23:50"), zone))
+
+    @Test fun since_previousCalendarDay() =
+        assertEquals("вчора", sinceText(kyiv("2026-12-03T23:50"), kyiv("2026-12-04T00:10"), zone))
+
+    @Test fun since_severalDays() =
+        assertEquals("3 дні тому", sinceText(kyiv("2026-12-01T09:00"), kyiv("2026-12-04T08:00"), zone))
 }

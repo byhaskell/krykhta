@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -72,6 +73,14 @@ fun EventEditor(
                 maxItemsInEachRow = 3,
             ) {
                 types.forEach { t -> TypeTile(t, selected = typeId == t.id) { typeId = t.id } }
+            }
+            val tags = types.firstOrNull { it.id == typeId }?.tags.orEmpty()
+            if (tags.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tags.forEach { tag ->
+                        FilterChip(note == tag, { note = if (note == tag) "" else tag }, { Text(tag) })
+                    }
+                }
             }
             OutlinedButton(onClick = { pickTime = true }) { Text("Час: %02d:%02d".format(time.hour, time.minute)) }
             OutlinedTextField(

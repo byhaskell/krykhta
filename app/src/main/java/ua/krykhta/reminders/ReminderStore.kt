@@ -16,6 +16,7 @@ data class LocalState(
     val uid: String,
     val role: Role,
     val types: List<TypeSnapshot> = emptyList(),
+    val quietNights: Boolean = false,
 )
 
 fun LocalState.withType(typeId: String, change: (TypeSnapshot) -> TypeSnapshot) =

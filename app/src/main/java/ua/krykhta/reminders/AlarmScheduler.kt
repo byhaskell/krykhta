@@ -9,6 +9,7 @@ import ua.krykhta.domain.ReminderRule
 import ua.krykhta.domain.TypeSnapshot
 import ua.krykhta.domain.alarmAt
 import ua.krykhta.domain.nextDue
+import ua.krykhta.domain.outsideQuietHours
 import java.time.Instant
 import java.time.ZoneId
 
@@ -17,12 +18,13 @@ class AlarmScheduler(private val context: Context) {
 
     fun canSchedule(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
 
-    fun schedule(type: TypeSnapshot, now: Instant, zone: ZoneId) {
+    fun schedule(type: TypeSnapshot, now: Instant, zone: ZoneId, quietNights: Boolean) {
         val at = if (type.hidden || type.rule == ReminderRule.Off) {
             null
         } else {
             val last = type.lastEventAtMs?.let(Instant::ofEpochMilli)
             alarmAt(nextDue(type.rule, last, now, zone), type.repeatAtMs?.let(Instant::ofEpochMilli), now)
+                ?.let { if (quietNights && type.rule is ReminderRule.Interval) outsideQuietHours(it, zone) else it }
         }
         if (at == null || !canSchedule()) {
             cancel(type.id)

@@ -51,6 +51,13 @@ class JournalRepository(db: FirebaseFirestore, familyId: String) {
             .map { it.documents.map { d -> d.toEvent() } }
     }
 
+    suspend fun fetchRange(from: Instant, until: Instant): List<Event> =
+        events.whereGreaterThanOrEqualTo("at", Timestamp(from))
+            .whereLessThan("at", Timestamp(until))
+            .orderBy("at")
+            .get().await()
+            .documents.map { it.toEvent() }
+
     suspend fun fetchTypeStates(): List<TypeState> =
         types.orderBy("order").get().await().documents
             .map { it.toEventType() }
