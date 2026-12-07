@@ -18,6 +18,11 @@ import java.time.Instant
 import java.time.ZoneId
 
 private const val CHANNEL = "reminders"
+private const val UNDO_CHANNEL = "undo"
+private const val UNDO_MS = 60_000L
+
+fun datedKey(id: String) = "date:$id"
+private fun undoKey(typeId: String) = "undo:$typeId"
 
 class Notifier(private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
@@ -28,14 +33,20 @@ class Notifier(private val context: Context) {
                 .setName("Нагадування")
                 .build(),
         )
+        manager.createNotificationChannel(
+            NotificationChannelCompat.Builder(UNDO_CHANNEL, NotificationManagerCompat.IMPORTANCE_HIGH)
+                .setName("Швидкі записи")
+                .setSound(null, null)
+                .setVibrationEnabled(false)
+                .build(),
+        )
     }
 
+    private fun allowed() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     fun show(type: TypeSnapshot, now: Instant) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
+        if (!allowed()) return
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("${type.icon} ${type.name}")
@@ -48,6 +59,39 @@ class Notifier(private val context: Context) {
             .build()
         manager.notify(type.id.hashCode(), notification)
     }
+
+    fun showDated(id: String, title: String) {
+        if (!allowed()) return
+        val notification = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("🔔 $title")
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .build()
+        manager.notify(datedKey(id).hashCode(), notification)
+    }
+
+    fun showUndo(type: TypeSnapshot, eventId: String) {
+        if (!allowed()) return
+        val undo = PendingIntent.getBroadcast(
+            context,
+            undoKey(type.id).hashCode(),
+            Intent(context, UndoReceiver::class.java).putExtra(EXTRA_TYPE_ID, type.id).putExtra(EXTRA_EVENT_ID, eventId),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val notification = NotificationCompat.Builder(context, UNDO_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("${type.icon} ${type.name} записано")
+            .setTimeoutAfter(UNDO_MS)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .addAction(0, "Скасувати", undo)
+            .build()
+        manager.notify(undoKey(type.id).hashCode(), notification)
+    }
+
+    fun cancelUndo(typeId: String) = manager.cancel(undoKey(typeId).hashCode())
 
     fun cancel(typeId: String) = manager.cancel(typeId.hashCode())
 

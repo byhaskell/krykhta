@@ -15,14 +15,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ua.krykhta.domain.DateReminder
 import ua.krykhta.domain.Event
 import ua.krykhta.domain.EventType
 import ua.krykhta.domain.ReminderRule
 import ua.krykhta.domain.Role
 import ua.krykhta.domain.TypeState
 import ua.krykhta.domain.amountText
+import ua.krykhta.domain.eventUnit
+import ua.krykhta.domain.isHigh
 import ua.krykhta.domain.duration
 import ua.krykhta.domain.durationText
 import ua.krykhta.domain.effectAfter
@@ -40,6 +44,7 @@ fun DayPanel(
     day: LocalDate,
     today: LocalDate,
     events: List<Event>,
+    reminders: List<DateReminder>,
     typesById: Map<String, EventType>,
     zone: ZoneId,
     monthEvents: List<Event>,
@@ -51,6 +56,9 @@ fun DayPanel(
             if (day == today) "Сьогодні, ${formatDay(day)}" else formatDay(day),
             style = MaterialTheme.typography.headlineSmall,
         )
+        reminders.forEach {
+            Text("🔔 ${formatTime(it.at, zone)} ${it.title}", style = MaterialTheme.typography.titleSmall)
+        }
         if (events.isEmpty()) {
             Text("Торкніться дня в календарі, щоб записати подію.", color = Nursery.Muted)
         }
@@ -63,6 +71,8 @@ fun DayPanel(
         }
         events.sortedBy { it.at }.forEach { event ->
             val type = typesById[event.typeId]
+            val unit = eventUnit(event, type)
+            val high = event.amount?.let { isHigh(it, unit) } == true
             val effect = type?.effectTypeId?.let { effectId -> effectLine(event, monthEvents, typesById[effectId], lastEventAt(effectId)) }
             Row(
                 Modifier
@@ -80,8 +90,15 @@ fun DayPanel(
                         val end = event.endAt?.let { "–" + formatTime(it, zone) }.orEmpty()
                         Text(formatTime(event.at, zone) + end, fontFamily = Crayon, fontSize = 20.sp)
                         Text(type?.name.orEmpty(), style = MaterialTheme.typography.titleSmall)
-                        event.amount?.let { Text(amountText(it, type?.unit), style = MaterialTheme.typography.titleSmall) }
+                        event.amount?.let {
+                            Text(
+                                amountText(it, unit),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (high) MaterialTheme.colorScheme.error else Color.Unspecified,
+                            )
+                        }
                     }
+                    if (high) Text("висока", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     listOfNotNull(event.duration()?.let(::durationText), event.note, effect).forEach {
                         Text(it, style = MaterialTheme.typography.bodyMedium, color = Nursery.Muted)
                     }

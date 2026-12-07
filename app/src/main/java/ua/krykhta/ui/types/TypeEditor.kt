@@ -114,9 +114,9 @@ fun TypeEditor(type: EventType, types: List<EventType>, onSave: (EventType) -> U
             OutlinedTextField(
                 value = unit,
                 onValueChange = { unit = it },
-                label = { Text("Одиниця дози чи виміру") },
-                placeholder = { Text("мл, кг, см, саше") },
-                supportingText = { Text("Тоді в записі з'явиться поле «скільки»") },
+                label = { Text("Одиниці дози чи виміру") },
+                placeholder = { Text("мл, г") },
+                supportingText = { Text("Через кому, якщо їх кілька: під час запису можна вибрати") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )

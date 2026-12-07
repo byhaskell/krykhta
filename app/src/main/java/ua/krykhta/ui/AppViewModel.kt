@@ -23,6 +23,7 @@ import kotlinx.coroutines.withContext
 import ua.krykhta.KrykhtaApp
 import ua.krykhta.data.JoinException
 import ua.krykhta.data.JournalRepository
+import ua.krykhta.domain.DateReminder
 import ua.krykhta.domain.Family
 import ua.krykhta.domain.Role
 import ua.krykhta.domain.doctorReport
@@ -31,6 +32,7 @@ import ua.krykhta.domain.toSnapshot
 import ua.krykhta.quickadd.removeQuickShortcuts
 import ua.krykhta.quickadd.updateQuickShortcuts
 import ua.krykhta.reminders.SyncWorker
+import ua.krykhta.reminders.toSnapshot
 import ua.krykhta.update.downloadApk
 import ua.krykhta.update.fetchLatestVersion
 import ua.krykhta.update.installApk
@@ -86,6 +88,29 @@ class AppViewModel(private val app: KrykhtaApp) : ViewModel() {
             }
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val dateReminders: StateFlow<List<DateReminder>> = state
+        .flatMapLatest { s ->
+            if (s is AppState.InFamily) {
+                app.reminders.setFamily(s.family.id, s.uid, s.role)
+                journal(s.family.id).observeDateReminders()
+                    .onEach { list -> app.reminders.syncDated(list.map { it.toSnapshot() }) }
+                    .catch { emit(emptyList()) }
+            } else {
+                flowOf(emptyList())
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun saveDateReminder(reminder: DateReminder) {
+        val s = state.value as AppState.InFamily
+        journal(s.family.id).saveDateReminder(reminder, s.uid)
+    }
+
+    fun deleteDateReminder(id: String) {
+        journal((state.value as AppState.InFamily).family.id).deleteDateReminder(id)
+    }
 
     fun journal(familyId: String) = JournalRepository(app.db, familyId)
 

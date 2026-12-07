@@ -13,6 +13,7 @@ import ua.krykhta.domain.LAXATIVE
 import ua.krykhta.domain.MEDICINE
 import ua.krykhta.domain.SLEEP
 import ua.krykhta.domain.WEIGHT
+import ua.krykhta.domain.TEMPERATURE
 import ua.krykhta.domain.TOILET
 import ua.krykhta.domain.TYPES_VERSION
 import ua.krykhta.domain.Family
@@ -95,6 +96,8 @@ class FamilyRepository(private val db: FirebaseFirestore) {
         val before2 = family.typesVersion < 2
         val before3 = family.typesVersion < 3
         val before4 = family.typesVersion < 4
+        val before5 = family.typesVersion < 5
+        val before6 = family.typesVersion < 6
         val toiletId = types.firstOrNull { it.name == TOILET.name }?.id
         val batch = db.batch()
         var order = (types.maxOfOrNull { it.order } ?: -1) + 1
@@ -115,11 +118,16 @@ class FamilyRepository(private val db: FirebaseFirestore) {
                 )
                 LAXATIVE.name -> type.copy(
                     quick = before3 || type.quick,
-                    unit = if (before4) type.unit ?: LAXATIVE.unit else type.unit,
+                    unit = when {
+                        before4 && type.unit == null -> LAXATIVE.unit
+                        before5 && type.unit == "мл" -> LAXATIVE.unit
+                        else -> type.unit
+                    },
                     effectTypeId = if (before4) type.effectTypeId ?: toiletId else type.effectTypeId,
                 )
                 MEDICINE.name -> if (before4) type.copy(unit = type.unit ?: MEDICINE.unit) else type
                 SLEEP.name -> if (before4) type.copy(hasEnd = true) else type
+                TEMPERATURE.name -> if (before6) type.copy(unit = type.unit ?: TEMPERATURE.unit) else type
                 else -> type
             }
             if (upgraded != type) batch.set(typesRef.document(type.id), upgraded.toFirestore())

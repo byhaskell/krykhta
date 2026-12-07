@@ -13,6 +13,11 @@ fun parseAmount(text: String): Double? = text.trim().replace(',', '.').toDoubleO
 fun formatAmount(amount: Double): String =
     BigDecimal(amount).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString().replace('.', ',')
 
+fun unitsOf(type: EventType): List<String> = type.unit?.let(::parseTags).orEmpty()
+
+// Старі записи без власної одиниці показуються в першій одиниці типу.
+fun eventUnit(event: Event, type: EventType?): String? = event.unit ?: type?.let(::unitsOf)?.firstOrNull()
+
 fun amountText(amount: Double, unit: String?): String = listOfNotNull(formatAmount(amount), unit).joinToString(" ")
 
 fun durationText(duration: Duration): String {

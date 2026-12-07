@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import ua.krykhta.domain.DateReminder
 import ua.krykhta.domain.Event
 import ua.krykhta.domain.EventType
 import ua.krykhta.domain.Role
@@ -22,10 +23,13 @@ import java.time.Instant
 import java.time.YearMonth
 import java.time.ZoneId
 
+class EventWrite(val id: String, val task: Task<Void>)
+
 class JournalRepository(db: FirebaseFirestore, familyId: String) {
     private val family = db.collection("families").document(familyId)
     private val types = family.collection("types")
     private val events = family.collection("events")
+    private val dateReminders = family.collection("reminders")
 
     fun observeTypes(): Flow<List<EventType>> =
         types.orderBy("order").snapshots().map { it.documents.map { d -> d.toEventType() } }
@@ -74,19 +78,25 @@ class JournalRepository(db: FirebaseFirestore, familyId: String) {
         role: Role,
         amount: Double? = null,
         endAt: Instant? = null,
-    ): Task<Void> =
-        events.document().set(
-            mapOf(
-                "typeId" to typeId,
-                "at" to Timestamp(at),
-                "note" to note?.takeIf { it.isNotBlank() },
-                "amount" to amount,
-                "endAt" to endAt?.let(::Timestamp),
-                "byUid" to uid,
-                "byRole" to role.id,
-                "createdAt" to FieldValue.serverTimestamp(),
+        unit: String? = null,
+    ): EventWrite = events.document().let { doc ->
+        EventWrite(
+            doc.id,
+            doc.set(
+                mapOf(
+                    "typeId" to typeId,
+                    "at" to Timestamp(at),
+                    "note" to note?.takeIf { it.isNotBlank() },
+                    "amount" to amount,
+                    "unit" to unit,
+                    "endAt" to endAt?.let(::Timestamp),
+                    "byUid" to uid,
+                    "byRole" to role.id,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                ),
             ),
         )
+    }
 
     fun updateEvent(event: Event) {
         events.document(event.id).update(
@@ -95,6 +105,7 @@ class JournalRepository(db: FirebaseFirestore, familyId: String) {
                 "at" to Timestamp(event.at),
                 "note" to event.note?.takeIf { it.isNotBlank() },
                 "amount" to event.amount,
+                "unit" to event.unit,
                 "endAt" to event.endAt?.let(::Timestamp),
             ),
         )
@@ -105,6 +116,24 @@ class JournalRepository(db: FirebaseFirestore, familyId: String) {
         events.whereEqualTo("typeId", typeId).orderBy("at", Query.Direction.DESCENDING)
             .snapshots()
             .map { it.documents.map { d -> d.toEvent() }.reversed() }
+
+    suspend fun fetchAll(): List<Event> =
+        events.orderBy("at", Query.Direction.DESCENDING).get().await().documents.map { it.toEvent() }
+
+    fun observeDateReminders(): Flow<List<DateReminder>> =
+        dateReminders.orderBy("at").snapshots().map { it.documents.map { d -> d.toDateReminder() } }
+
+    suspend fun fetchDateReminders(): List<DateReminder> =
+        dateReminders.orderBy("at").get().await().documents.map { it.toDateReminder() }
+
+    fun saveDateReminder(reminder: DateReminder, uid: String) {
+        val doc = if (reminder.id.isEmpty()) dateReminders.document() else dateReminders.document(reminder.id)
+        doc.set(mapOf("title" to reminder.title, "at" to Timestamp(reminder.at), "byUid" to uid))
+    }
+
+    fun deleteDateReminder(id: String) {
+        dateReminders.document(id).delete()
+    }
 
     fun deleteEvent(eventId: String) {
         events.document(eventId).delete()

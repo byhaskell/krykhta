@@ -88,4 +88,29 @@ class DoctorReportTest {
             ),
         )
     }
+
+    @Test fun report_totalsPerUnit() {
+        val dosed = laxative.copy(unit = "мл, г")
+        assertEquals(
+            """
+            Звіт Крихти: Мілана
+            28.11.2026 – 05.12.2026
+
+            💧 Проносне: 3 рази, разом 5 мл і 10 г
+            01.12 09:00 5 мл
+            02.12 09:00 4 г
+            03.12 09:00 6 г
+            """.trimIndent(),
+            doctorReport(
+                "Мілана",
+                listOf(dosed),
+                listOf(
+                    event("l", "2026-12-01T09:00").copy(amount = 5.0),
+                    event("l", "2026-12-02T09:00").copy(amount = 4.0, unit = "г"),
+                    event("l", "2026-12-03T09:00").copy(amount = 6.0, unit = "г"),
+                ),
+                from, to, zone,
+            ),
+        )
+    }
 }

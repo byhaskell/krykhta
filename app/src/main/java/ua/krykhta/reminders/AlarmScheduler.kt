@@ -43,9 +43,23 @@ class AlarmScheduler(private val context: Context) {
 
     fun cancel(typeId: String) = alarms.cancel(alarmIntent(typeId, Intent(context, AlarmReceiver::class.java)))
 
-    private fun alarmIntent(typeId: String, intent: Intent) = PendingIntent.getBroadcast(
+    fun scheduleDated(reminder: DatedSnapshot, now: Instant) {
+        if (reminder.atMs <= now.toEpochMilli() || !canSchedule()) {
+            cancelDated(reminder.id)
+            return
+        }
+        val fire = Intent(context, DatedAlarmReceiver::class.java)
+            .putExtra(EXTRA_REMINDER_ID, reminder.id)
+            .putExtra(EXTRA_TITLE, reminder.title)
+        alarms.setAlarmClock(AlarmManager.AlarmClockInfo(reminder.atMs, openAppIntent(context)), alarmIntent(datedKey(reminder.id), fire))
+    }
+
+    fun cancelDated(id: String) =
+        alarms.cancel(alarmIntent(datedKey(id), Intent(context, DatedAlarmReceiver::class.java)))
+
+    private fun alarmIntent(key: String, intent: Intent) = PendingIntent.getBroadcast(
         context,
-        typeId.hashCode(),
+        key.hashCode(),
         intent,
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )

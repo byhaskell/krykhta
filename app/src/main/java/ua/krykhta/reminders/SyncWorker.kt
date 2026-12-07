@@ -19,8 +19,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result {
         val app = applicationContext as KrykhtaApp
         val state = app.store.read() ?: return Result.success()
-        val fresh = JournalRepository(app.db, state.familyId).fetchTypeStates()
-        app.reminders.sync(fresh.map { it.toSnapshot() })
+        val journal = JournalRepository(app.db, state.familyId)
+        app.reminders.sync(journal.fetchTypeStates().map { it.toSnapshot() })
+        app.reminders.syncDated(journal.fetchDateReminders().map { it.toSnapshot() })
         return Result.success()
     }
 

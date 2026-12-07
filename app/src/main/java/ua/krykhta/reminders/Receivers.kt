@@ -16,6 +16,9 @@ import java.time.Instant
 
 const val EXTRA_TYPE_ID = "typeId"
 const val EXTRA_BASED_ON = "basedOnMs"
+const val EXTRA_EVENT_ID = "eventId"
+const val EXTRA_REMINDER_ID = "reminderId"
+const val EXTRA_TITLE = "title"
 
 // Ліміт broadcast-ресивера — 10 с, тож мережевий запит обмежуємо 8 с.
 private const val SERVER_TIMEOUT_MS = 8_000L
@@ -58,9 +61,34 @@ class DoneReceiver : BroadcastReceiver() {
             val now = Instant.now()
             val write = JournalRepository(app.db, state.familyId).addEvent(typeId, now, null, state.uid, state.role)
             app.reminders.markDone(typeId, now)
+            state.types.firstOrNull { it.id == typeId }?.let { app.notifier.showUndo(it, write.id) }
             // Даємо Firestore записати подію локально, доки процес живий; офлайн Task не завершиться.
-            withTimeoutOrNull(LOCAL_WRITE_WAIT_MS) { write.await() }
+            withTimeoutOrNull(LOCAL_WRITE_WAIT_MS) { write.task.await() }
         }
+    }
+}
+
+class UndoReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val typeId = intent.getStringExtra(EXTRA_TYPE_ID) ?: return
+        val eventId = intent.getStringExtra(EXTRA_EVENT_ID) ?: return
+        val app = context.app
+        app.notifier.cancelUndo(typeId)
+        goAsyncIO {
+            val state = app.store.read() ?: return@goAsyncIO
+            val journal = JournalRepository(app.db, state.familyId)
+            journal.deleteEvent(eventId)
+            // Без відповіді лишаємо старий стан: його виправить наступна синхронізація.
+            runCatching { withTimeout(SERVER_TIMEOUT_MS) { journal.latestEventAt(typeId) } }
+                .onSuccess { app.reminders.undo(typeId, it) }
+        }
+    }
+}
+
+class DatedAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val id = intent.getStringExtra(EXTRA_REMINDER_ID) ?: return
+        context.app.notifier.showDated(id, intent.getStringExtra(EXTRA_TITLE).orEmpty())
     }
 }
 

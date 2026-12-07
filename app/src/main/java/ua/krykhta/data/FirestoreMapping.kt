@@ -1,6 +1,7 @@
 package ua.krykhta.data
 
 import com.google.firebase.firestore.DocumentSnapshot
+import ua.krykhta.domain.DateReminder
 import ua.krykhta.domain.Event
 import ua.krykhta.domain.EventType
 import ua.krykhta.domain.Family
@@ -63,6 +64,7 @@ fun DocumentSnapshot.toEvent() = Event(
     byRole = Role.of(getString("byRole")) ?: Role.MAMA,
     amount = getDouble("amount"),
     endAt = getTimestamp("endAt")?.toInstant(),
+    unit = getString("unit"),
 )
 
 fun EventType.toFirestore(): Map<String, Any?> = mapOf(
@@ -76,4 +78,10 @@ fun EventType.toFirestore(): Map<String, Any?> = mapOf(
     "unit" to unit,
     "hasEnd" to hasEnd,
     "effectTypeId" to effectTypeId,
+)
+
+fun DocumentSnapshot.toDateReminder() = DateReminder(
+    id = id,
+    title = getString("title").orEmpty(),
+    at = getTimestamp("at")?.toInstant() ?: Instant.EPOCH,
 )

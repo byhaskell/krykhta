@@ -41,12 +41,18 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import ua.krykhta.domain.DateReminder
 import ua.krykhta.domain.Family
 import ua.krykhta.domain.Role
 import ua.krykhta.domain.dayWord
+import ua.krykhta.domain.upcoming
 import ua.krykhta.ui.calendar.ChildAvatar
 import ua.krykhta.ui.calendar.RoundButton
+import ua.krykhta.ui.calendar.formatDay
+import ua.krykhta.ui.calendar.formatTime
 import ua.krykhta.ui.theme.Nursery
+import java.time.Instant
+import java.time.ZoneId
 
 private val REPORT_DAYS = listOf(7, 14, 30)
 
@@ -62,6 +68,10 @@ fun SettingsScreen(session: AppState.InFamily, family: Family, vm: AppViewModel,
     LaunchedEffect(Unit) { quietNights = vm.quietNights() }
     var reportDays by rememberSaveable { mutableIntStateOf(REPORT_DAYS[1]) }
     var reportError by remember { mutableStateOf<String?>(null) }
+    val dateReminders by vm.dateReminders.collectAsStateWithLifecycle()
+    var editingReminder by remember { mutableStateOf<DateReminder?>(null) }
+    var addingReminder by remember { mutableStateOf(false) }
+    val zone = ZoneId.systemDefault()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -131,6 +141,28 @@ fun SettingsScreen(session: AppState.InFamily, family: Family, vm: AppViewModel,
             }
         }
 
+        Section("Нагадування на дату") {
+            Text(
+                "Щеплення, лікар, аналізи: сповіщення прийде обом батькам.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Nursery.Muted,
+            )
+            upcoming(dateReminders, Instant.now()).forEach { r ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Nursery.Sky)
+                        .clickable { editingReminder = r }.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("🔔 ${r.title}", Modifier.weight(1f), maxLines = 1)
+                    Text(
+                        "${formatDay(r.at.atZone(zone).toLocalDate())} о ${formatTime(r.at, zone)}",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
+            Pill("Додати нагадування", Nursery.Mint) { addingReminder = true }
+        }
+
         Section("Звіт для лікаря") {
             Text(
                 "Усі записи за період: можна надіслати в месенджер або показати на прийомі.",
@@ -167,6 +199,26 @@ fun SettingsScreen(session: AppState.InFamily, family: Family, vm: AppViewModel,
             "Версія ${context.packageManager.getPackageInfo(context.packageName, 0).versionName}",
             Modifier.padding(horizontal = 12.dp),
             color = Nursery.Muted,
+        )
+    }
+
+    if (addingReminder || editingReminder != null) {
+        val close = {
+            addingReminder = false
+            editingReminder = null
+        }
+        DateReminderDialog(
+            reminder = editingReminder,
+            zone = zone,
+            onSave = {
+                vm.saveDateReminder(it)
+                close()
+            },
+            onDelete = {
+                editingReminder?.let { vm.deleteDateReminder(it.id) }
+                close()
+            },
+            onDismiss = close,
         )
     }
 
@@ -217,7 +269,7 @@ internal fun Section(title: String? = null, content: @Composable ColumnScope.() 
 }
 
 @Composable
-private fun Pill(text: String, color: Color, onClick: () -> Unit) {
+internal fun Pill(text: String, color: Color, onClick: () -> Unit) {
     Text(
         text,
         Modifier.clip(RoundedCornerShape(50)).background(color).clickable(onClick = onClick)

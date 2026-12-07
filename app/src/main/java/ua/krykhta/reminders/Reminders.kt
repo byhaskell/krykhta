@@ -53,13 +53,21 @@ class Reminders(
     }
 
     suspend fun markDone(typeId: String, at: Instant) {
-        val state = store.update { s ->
-            s?.withType(typeId) { it.copy(lastEventAtMs = at.toEpochMilli(), repeatAtMs = null) }
-        } ?: return
         notifier.cancel(typeId)
-        state.types.firstOrNull { it.id == typeId }
-            ?.let { scheduler.schedule(it, Instant.now(), ZoneId.systemDefault(), state.quietNights) }
-        onChanged(state)
+        setLast(typeId, at)
+    }
+
+    suspend fun undo(typeId: String, latest: Instant?) = setLast(typeId, latest)
+
+    suspend fun syncDated(fresh: List<DatedSnapshot>) {
+        var old = emptyList<DatedSnapshot>()
+        val state = store.update { s ->
+            old = s?.dated.orEmpty()
+            s?.copy(dated = fresh)
+        } ?: return
+        val freshIds = fresh.map { it.id }.toSet()
+        old.filter { it.id !in freshIds }.forEach { scheduler.cancelDated(it.id) }
+        scheduleDated(state)
     }
 
     suspend fun quietNights(): Boolean = store.read()?.quietNights ?: false
@@ -69,14 +77,34 @@ class Reminders(
     }
 
     suspend fun rescheduleAll() {
-        store.read()?.let(::scheduleAll)
+        store.read()?.let {
+            scheduleAll(it)
+            scheduleDated(it)
+        }
     }
 
     suspend fun clear() {
-        store.read()?.types?.forEach { scheduler.cancel(it.id) }
+        store.read()?.let { s ->
+            s.types.forEach { scheduler.cancel(it.id) }
+            s.dated.forEach { scheduler.cancelDated(it.id) }
+        }
         notifier.cancelAll()
         store.update { null }
         onChanged(null)
+    }
+
+    private suspend fun setLast(typeId: String, at: Instant?) {
+        val state = store.update { s ->
+            s?.withType(typeId) { it.copy(lastEventAtMs = at?.toEpochMilli(), repeatAtMs = null) }
+        } ?: return
+        state.types.firstOrNull { it.id == typeId }
+            ?.let { scheduler.schedule(it, Instant.now(), ZoneId.systemDefault(), state.quietNights) }
+        onChanged(state)
+    }
+
+    private fun scheduleDated(state: LocalState) {
+        val now = Instant.now()
+        state.dated.forEach { scheduler.scheduleDated(it, now) }
     }
 
     private fun scheduleAll(state: LocalState) {

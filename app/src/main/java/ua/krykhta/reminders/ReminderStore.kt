@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import ua.krykhta.domain.DateReminder
 import ua.krykhta.domain.Role
 import ua.krykhta.domain.TypeSnapshot
 
@@ -17,7 +18,13 @@ data class LocalState(
     val role: Role,
     val types: List<TypeSnapshot> = emptyList(),
     val quietNights: Boolean = false,
+    val dated: List<DatedSnapshot> = emptyList(),
 )
+
+@Serializable
+data class DatedSnapshot(val id: String, val title: String, val atMs: Long)
+
+fun DateReminder.toSnapshot() = DatedSnapshot(id, title, at.toEpochMilli())
 
 fun LocalState.withType(typeId: String, change: (TypeSnapshot) -> TypeSnapshot) =
     copy(types = types.map { if (it.id == typeId) change(it) else it })

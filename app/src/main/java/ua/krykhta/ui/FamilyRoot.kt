@@ -14,10 +14,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ua.krykhta.ui.calendar.CalendarScreen
 import ua.krykhta.ui.calendar.CalendarViewModel
+import ua.krykhta.ui.search.SearchScreen
 import ua.krykhta.ui.stats.StatsScreen
 import ua.krykhta.ui.types.TypesScreen
 
-private enum class Route { CALENDAR, TYPES, SETTINGS, STATS }
+private enum class Route { CALENDAR, TYPES, SETTINGS, STATS, SEARCH }
 
 @Composable
 fun FamilyRoot(session: AppState.InFamily, vm: AppViewModel) {
@@ -25,6 +26,7 @@ fun FamilyRoot(session: AppState.InFamily, vm: AppViewModel) {
     val calendarVm = viewModel(key = session.family.id) { CalendarViewModel(journal) }
     val typeStates by vm.typeStates.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
+    val dateReminders by vm.dateReminders.collectAsStateWithLifecycle()
     val family by remember(session.family.id) { vm.observeFamily(session.family.id) }
         .collectAsStateWithLifecycle(session.family)
     var route by rememberSaveable { mutableStateOf(Route.CALENDAR) }
@@ -41,15 +43,20 @@ fun FamilyRoot(session: AppState.InFamily, vm: AppViewModel) {
 
     when (route) {
         Route.CALENDAR -> CalendarScreen(
-            session, family, journal, calendarVm, typeStates, exactAlarmsAllowed, notificationsAllowed,
+            session, family, journal, calendarVm, typeStates, dateReminders, exactAlarmsAllowed, notificationsAllowed,
             update, vm::installUpdate,
             onPhotoPicked = vm::setPhoto,
             onOpenTypes = { route = Route.TYPES },
             onOpenSettings = { route = Route.SETTINGS },
             onOpenStats = { route = Route.STATS },
+            onOpenSearch = { route = Route.SEARCH },
         )
         Route.TYPES -> TypesScreen(typeStates.map { it.type }, journal, back)
         Route.SETTINGS -> SettingsScreen(session, family, vm, back)
         Route.STATS -> StatsScreen(typeStates.map { it.type }, journal, calendarVm, back)
+        Route.SEARCH -> SearchScreen(typeStates.map { it.type }, journal, onOpenDay = {
+            calendarVm.showDay(it)
+            back()
+        }, onBack = back)
     }
 }

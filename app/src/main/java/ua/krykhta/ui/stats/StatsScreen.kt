@@ -1,5 +1,9 @@
 package ua.krykhta.ui.stats
 
+import ua.krykhta.domain.isHigh
+import ua.krykhta.domain.FEVER_CELSIUS
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -47,6 +51,8 @@ import ua.krykhta.domain.ReminderRule
 import ua.krykhta.domain.amountText
 import ua.krykhta.domain.dayValues
 import ua.krykhta.domain.durationText
+import ua.krykhta.domain.eventUnit
+import ua.krykhta.domain.unitsOf
 import ua.krykhta.domain.formatAmount
 import ua.krykhta.domain.timesWord
 import ua.krykhta.ui.Section
@@ -194,32 +200,45 @@ private fun BarChart(values: List<Double>, markers: Map<Int, List<String>>, pick
 }
 
 @Composable
-private fun ValueChart(type: EventType, points: List<Event>, zone: ZoneId) {
-    var picked by remember(type.id) { mutableStateOf<Event?>(null) }
+private fun ValueChart(type: EventType, all: List<Event>, zone: ZoneId) {
+    val byUnit = all.groupBy { eventUnit(it, type) }
+    var chosenUnit by remember(type.id) { mutableStateOf<String?>(null) }
+    val unit = chosenUnit?.takeIf { it in byUnit } ?: all.lastOrNull()?.let { eventUnit(it, type) } ?: unitsOf(type).firstOrNull()
+    val points = byUnit[unit].orEmpty()
+    var picked by remember(type.id, unit) { mutableStateOf<Event?>(null) }
     Section {
-        Text("${type.icon} ${type.name}, ${type.unit}", style = MaterialTheme.typography.titleMedium)
+        Text(listOfNotNull("${type.icon} ${type.name}", unit).joinToString(", "), style = MaterialTheme.typography.titleMedium)
+        if (byUnit.size > 1) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                byUnit.keys.forEach { u -> FilterChip(u == unit, { chosenUnit = u }, { Text(u.orEmpty()) }) }
+            }
+        }
         if (points.isEmpty()) {
             Text("Ще немає записів із числом. Вкажіть «скільки» під час запису.", color = Nursery.Muted)
             return@Section
         }
-        LineChart(points, zone) { picked = it }
+        LineChart(points, unit, zone) { picked = it }
         val shown = picked ?: points.last()
+        val high = isHigh(shown.amount!!, unit)
         Text(
-            "${formatDay(shown.at.atZone(zone).toLocalDate())}: ${amountText(shown.amount!!, type.unit)}",
+            "${formatDay(shown.at.atZone(zone).toLocalDate())}: ${amountText(shown.amount, unit)}" + if (high) ", висока" else "",
             style = MaterialTheme.typography.titleSmall,
+            color = if (high) MaterialTheme.colorScheme.error else Color.Unspecified,
         )
         Text("Торкніться точки, щоб побачити значення", style = MaterialTheme.typography.bodySmall, color = Nursery.Muted)
     }
 }
 
 @Composable
-private fun LineChart(points: List<Event>, zone: ZoneId, onPick: (Event) -> Unit) {
+private fun LineChart(points: List<Event>, unit: String?, zone: ZoneId, onPick: (Event) -> Unit) {
     val measurer = rememberTextMeasurer()
     val lineColor = Nursery.Chart
+    val feverColor = MaterialTheme.colorScheme.error
+    val fever = FEVER_CELSIUS.takeIf { unit == "°C" }
     val ringColor = Nursery.Paper
     val gridColor = Nursery.Muted.copy(alpha = 0.3f)
     val labelStyle = MaterialTheme.typography.labelSmall.copy(color = Nursery.Muted)
-    val amounts = points.map { it.amount!! }
+    val amounts = points.map { it.amount!! } + listOfNotNull(fever)
     val low = amounts.min()
     val high = amounts.max()
     val first = points.first().at.toEpochMilli()
@@ -239,9 +258,14 @@ private fun LineChart(points: List<Event>, zone: ZoneId, onPick: (Event) -> Unit
         val plotBottom = size.height - 20.dp.toPx()
         fun x(e: Event) = if (points.size == 1) size.width / 2 else inset + (size.width - 2 * inset) * (e.at.toEpochMilli() - first) / span
         fun y(v: Double) = if (high == low) (plotTop + plotBottom) / 2 else (plotBottom - (v - low) / (high - low) * (plotBottom - plotTop)).toFloat()
-        listOf(high, low).distinct().forEach { v ->
+        (listOf(high, low).distinct() - listOfNotNull(fever).toSet()).forEach { v ->
             drawLine(gridColor, Offset(0f, y(v)), Offset(size.width, y(v)), 1.dp.toPx())
             drawText(measurer, formatAmount(v), Offset(0f, y(v) - 15.dp.toPx()), labelStyle)
+        }
+        fever?.let { v ->
+            val dash = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))
+            drawLine(feverColor, Offset(0f, y(v)), Offset(size.width, y(v)), 1.dp.toPx(), pathEffect = dash)
+            drawText(measurer, formatAmount(v), Offset(0f, y(v) - 15.dp.toPx()), labelStyle.copy(color = feverColor))
         }
         if (points.size > 1) {
             val line = Path().apply {
@@ -252,7 +276,7 @@ private fun LineChart(points: List<Event>, zone: ZoneId, onPick: (Event) -> Unit
         points.forEach { e ->
             val c = Offset(x(e), y(e.amount!!))
             drawCircle(ringColor, 6.dp.toPx(), c)
-            drawCircle(lineColor, 4.dp.toPx(), c)
+            drawCircle(if (isHigh(e.amount!!, unit)) feverColor else lineColor, 4.dp.toPx(), c)
         }
         val start = measurer.measure(formatDay(points.first().at.atZone(zone).toLocalDate()), labelStyle)
         drawText(start, topLeft = Offset(0f, plotBottom + 3.dp.toPx()))

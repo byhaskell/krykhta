@@ -51,6 +51,7 @@ data class Event(
     val byRole: Role,
     val amount: Double? = null,
     val endAt: Instant? = null,
+    val unit: String? = null,
 )
 
 data class TypeState(val type: EventType, val lastEventAt: Instant?)
@@ -66,16 +67,17 @@ fun TypeState.toSnapshot() = TypeSnapshot(
 )
 
 // Збільшити, коли змінюється набір типів за замовчуванням: старі сім'ї отримають оновлення при вході.
-const val TYPES_VERSION = 4
+const val TYPES_VERSION = 6
 
 val TOILET = EventType(
     "", "Туалет", "🚽", hidden = false, order = 2, rule = ReminderRule.Days(3, "10:00"),
     tags = listOf("твердий", "нормальний", "рідкий"), quick = true,
 )
-val LAXATIVE = EventType("", "Проносне", "💧", hidden = false, order = 6, rule = ReminderRule.Off, quick = true, unit = "мл")
+val LAXATIVE = EventType("", "Проносне", "💧", hidden = false, order = 6, rule = ReminderRule.Off, quick = true, unit = "мл, г")
 val MEDICINE = EventType("", "Ліки", "💊", hidden = false, order = 1, rule = ReminderRule.Off, unit = "мл")
 val SLEEP = EventType("", "Сон", "😴", hidden = false, order = 3, rule = ReminderRule.Off, hasEnd = true)
 val WEIGHT = EventType("", "Вага", "⚖️", hidden = false, order = 7, rule = ReminderRule.Off, unit = "кг")
+val TEMPERATURE = EventType("", "Температура", "🌡️", hidden = false, order = 5, rule = ReminderRule.Off, unit = "°C")
 val HEIGHT = EventType("", "Зріст", "📏", hidden = false, order = 8, rule = ReminderRule.Off, unit = "см")
 
 val DEFAULT_TYPES = listOf(
@@ -84,7 +86,7 @@ val DEFAULT_TYPES = listOf(
     TOILET,
     SLEEP,
     EventType("", "Купання", "🛁", hidden = false, order = 4, rule = ReminderRule.Off),
-    EventType("", "Температура", "🌡️", hidden = false, order = 5, rule = ReminderRule.Off),
+    TEMPERATURE,
     LAXATIVE,
     WEIGHT,
     HEIGHT,

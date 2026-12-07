@@ -41,6 +41,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ua.krykhta.domain.Event
 import ua.krykhta.domain.EventType
+import ua.krykhta.domain.eventUnit
+import ua.krykhta.domain.unitsOf
 import ua.krykhta.domain.formatAmount
 import ua.krykhta.domain.parseAmount
 import ua.krykhta.ui.theme.Nursery
@@ -55,7 +57,8 @@ fun EventEditor(
     types: List<EventType>,
     initialTime: LocalTime,
     initialEnd: LocalTime?,
-    onSave: (typeId: String, time: LocalTime, note: String, amount: Double?, end: LocalTime?) -> Unit,
+    lastUnit: (typeId: String) -> String?,
+    onSave: (typeId: String, time: LocalTime, note: String, amount: Double?, unit: String?, end: LocalTime?) -> Unit,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -91,17 +94,27 @@ fun EventEditor(
                     }
                 }
             }
-            if (type?.unit != null) {
+            val units = type?.let(::unitsOf).orEmpty()
+            var unit by remember(typeId) {
+                val own = event?.takeIf { it.typeId == typeId }?.let { eventUnit(it, type) }
+                mutableStateOf((own ?: typeId?.let(lastUnit))?.takeIf { it in units } ?: units.firstOrNull())
+            }
+            if (units.isNotEmpty()) {
                 OutlinedTextField(
                     value = amount,
                     onValueChange = { amount = it },
-                    label = { Text("Скільки, ${type.unit}") },
+                    label = { Text(if (units.size == 1) "Скільки, ${units.first()}" else "Скільки") },
                     isError = amount.isNotBlank() && parseAmount(amount) == null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (units.size > 1) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        units.forEach { u -> FilterChip(unit == u, { unit = u }, { Text(u) }) }
+                    }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val startLabel = if (type?.hasEnd == true) "Початок" else "Час"
@@ -121,7 +134,8 @@ fun EventEditor(
             Button(
                 onClick = {
                     val hasEnd = type?.hasEnd == true
-                    onSave(typeId!!, time, note, type?.unit?.let { parseAmount(amount) }, end.takeIf { hasEnd })
+                    val dose = type?.unit?.let { parseAmount(amount) }
+                    onSave(typeId!!, time, note, dose, unit.takeIf { dose != null }, end.takeIf { hasEnd })
                 },
                 enabled = typeId != null && (type?.unit == null || amount.isBlank() || parseAmount(amount) != null),
                 modifier = Modifier.fillMaxWidth().height(56.dp),

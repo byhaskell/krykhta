@@ -38,6 +38,11 @@ class CalendarViewModel(private val journal: JournalRepository) : ViewModel() {
         _selectedDay.value = day
     }
 
+    fun showDay(day: LocalDate) {
+        _month.value = YearMonth.from(day)
+        _selectedDay.value = day
+    }
+
     private fun showMonth(month: YearMonth) {
         _month.value = month
         val today = LocalDate.now(zone)

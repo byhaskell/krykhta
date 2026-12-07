@@ -57,10 +57,11 @@ fun doctorReport(
 }
 
 private fun totalSuffix(type: EventType, events: List<Event>): String {
-    val amounts = events.mapNotNull { it.amount }
+    val amounts = events.filter { it.amount != null }.groupBy { eventUnit(it, type) }
     val total = totalDuration(events)
     return when {
-        amounts.isNotEmpty() -> ", разом ${amountText(amounts.sum(), type.unit)}"
+        amounts.isNotEmpty() ->
+            ", разом " + amounts.map { (unit, list) -> amountText(list.sumOf { it.amount!! }, unit) }.joinToString(" і ")
         !total.isZero -> ", разом ${durationText(total)}"
         else -> ""
     }
@@ -69,6 +70,10 @@ private fun totalSuffix(type: EventType, events: List<Event>): String {
 private fun entryText(event: Event, type: EventType, zone: ZoneId): String = buildString {
     append(ENTRY.format(event.at.atZone(zone)))
     event.endAt?.let { end -> append("–" + TIME.format(end.atZone(zone)) + " (" + durationText(Duration.between(event.at, end)) + ")") }
-    event.amount?.let { append(" " + amountText(it, type.unit)) }
+    event.amount?.let {
+        val unit = eventUnit(event, type)
+        append(" " + amountText(it, unit))
+        if (isHigh(it, unit)) append(" (висока)")
+    }
     event.note?.let { append(" — $it") }
 }

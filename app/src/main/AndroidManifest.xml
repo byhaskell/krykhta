@@ -52,6 +52,12 @@
             android:name=".reminders.DoneReceiver"
             android:exported="false" />
         <receiver
+            android:name=".reminders.UndoReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".reminders.DatedAlarmReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".widget.KrykhtaWidget"
             android:exported="false"
             android:label="@string/app_name">

@@ -85,4 +85,13 @@ class MeasuresTest {
         )
         assertEquals(listOf(0.0, 9.5, 2.0), values.take(3))
     }
+
+    @Test fun unitsOf_splitsByComma() =
+        assertEquals(listOf("мл", "г"), unitsOf(EventType("l", "Проносне", "💧", false, 6, ReminderRule.Off, unit = "мл, г")))
+
+    @Test fun eventUnit_ownOrTypeFirst() {
+        val type = EventType("l", "Проносне", "💧", false, 6, ReminderRule.Off, unit = "мл, г")
+        val old = event("l", "2026-12-01T09:00")
+        assertEquals(listOf("г", "мл"), listOf(eventUnit(old.copy(unit = "г"), type), eventUnit(old, type)))
+    }
 }

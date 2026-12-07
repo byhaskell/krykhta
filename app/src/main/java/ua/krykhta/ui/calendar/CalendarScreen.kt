@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -22,12 +23,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,13 +42,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import ua.krykhta.data.JournalRepository
+import ua.krykhta.domain.Celebration
+import ua.krykhta.domain.DateReminder
 import ua.krykhta.domain.Event
+import ua.krykhta.domain.celebrationFor
 import ua.krykhta.domain.Family
 import ua.krykhta.domain.TypeState
 import ua.krykhta.domain.defaultEventTime
@@ -57,6 +64,9 @@ import ua.krykhta.ui.theme.Nursery
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+
+// Новий об'єкт на кожен запис, щоб ефект перезапускався й для двох однакових подій поспіль.
+private class Cheer(val kind: Celebration, val icon: String)
 
 private sealed interface Editing {
     data object New : Editing
@@ -70,6 +80,7 @@ fun CalendarScreen(
     journal: JournalRepository,
     vm: CalendarViewModel,
     typeStates: List<TypeState>,
+    dateReminders: List<DateReminder>,
     exactAlarmsAllowed: Boolean,
     notificationsAllowed: Boolean,
     update: Update?,
@@ -78,6 +89,7 @@ fun CalendarScreen(
     onOpenTypes: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     val zone = ZoneId.systemDefault()
     val month by vm.month.collectAsStateWithLifecycle()
@@ -91,57 +103,73 @@ fun CalendarScreen(
         }
     }
     var editing by remember { mutableStateOf<Editing?>(null) }
+    var celebration by remember { mutableStateOf<Cheer?>(null) }
+    val lastUnit = { typeId: String -> monthEvents.filter { it.typeId == typeId && it.unit != null }.maxByOrNull { it.at }?.unit }
 
     val types = typeStates.map { it.type }
     val typesById = types.associateBy { it.id }
     val today = now.atZone(zone).toLocalDate()
     val dayEvents = monthEvents.filter { it.at.atZone(zone).toLocalDate() == selectedDay }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ChildAvatar(family.photo, onPhotoPicked)
-            Text(family.childName, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChildAvatar(family.photo, onPhotoPicked)
+                Text(family.childName, Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+                Text(
+                    "Типи",
+                    Modifier.clip(RoundedCornerShape(50)).background(Nursery.Mint).clickable(onClick = onOpenTypes)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Nursery.contentOn(Nursery.Mint),
+                )
+                StatsButton(onOpenStats)
+                RoundButton("⚙️", Nursery.Paper, onOpenSettings)
+            }
+            if (update != null) UpdateBanner(update, onUpdate)
+            if (!notificationsAllowed) {
+                WarningBanner(
+                    "Сповіщення вимкнено — нагадування не з'являтимуться.",
+                    "Увімкнути сповіщення",
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, LocalContext.current.packageName),
+                )
+            }
+            if (!exactAlarmsAllowed) {
+                WarningBanner(
+                    "Без дозволу на точні будильники нагадування не прийдуть вчасно.",
+                    "Дозволити точні будильники",
+                    Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${LocalContext.current.packageName}".toUri()),
+                )
+            }
+            SinceCards(typeStates, now, zone)
+            MonthGrid(
+                month, selectedDay, today, monthEvents, types, zone,
+                onDayClick = {
+                    vm.select(it)
+                    editing = Editing.New
+                },
+                onPrev = vm::prevMonth,
+                onNext = vm::nextMonth,
+            )
+            val lastById = typeStates.associate { it.type.id to it.lastEventAt }
+            val dayReminders = dateReminders.filter { it.at.atZone(zone).toLocalDate() == selectedDay }
+            DayPanel(selectedDay, today, dayEvents, dayReminders, typesById, zone, monthEvents, { lastById[it] }) {
+                editing = Editing.Existing(it)
+            }
+            NextReminders(typeStates, now, zone)
             Text(
-                "Типи",
-                Modifier.clip(RoundedCornerShape(50)).background(Nursery.Mint).clickable(onClick = onOpenTypes)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                "🔍 Знайти в записах",
+                Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50)).background(Nursery.Paper)
+                    .clickable(onClick = onOpenSearch).padding(horizontal = 20.dp, vertical = 12.dp),
                 style = MaterialTheme.typography.labelLarge,
-                color = Nursery.contentOn(Nursery.Mint),
-            )
-            StatsButton(onOpenStats)
-            RoundButton("⚙️", Nursery.Paper, onOpenSettings)
-        }
-        if (update != null) UpdateBanner(update, onUpdate)
-        if (!notificationsAllowed) {
-            WarningBanner(
-                "Сповіщення вимкнено — нагадування не з'являтимуться.",
-                "Увімкнути сповіщення",
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, LocalContext.current.packageName),
             )
         }
-        if (!exactAlarmsAllowed) {
-            WarningBanner(
-                "Без дозволу на точні будильники нагадування не прийдуть вчасно.",
-                "Дозволити точні будильники",
-                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:${LocalContext.current.packageName}".toUri()),
-            )
+        celebration?.let { c ->
+            key(c) { CelebrationOverlay(c.kind, c.icon) { celebration = null } }
         }
-        SinceCards(typeStates, now, zone)
-        MonthGrid(
-            month, selectedDay, today, monthEvents, types, zone,
-            onDayClick = {
-                vm.select(it)
-                editing = Editing.New
-            },
-            onPrev = vm::prevMonth,
-            onNext = vm::nextMonth,
-        )
-        val lastById = typeStates.associate { it.type.id to it.lastEventAt }
-        DayPanel(selectedDay, today, dayEvents, typesById, zone, monthEvents, { lastById[it] }) { editing = Editing.Existing(it) }
-        NextReminders(typeStates, now, zone)
     }
 
     when (val e = editing) {
@@ -152,10 +180,12 @@ fun CalendarScreen(
             types = types.filter { !it.hidden },
             initialTime = defaultEventTime(selectedDay, ZonedDateTime.now(zone)),
             initialEnd = null,
-            onSave = { typeId, time, note, amount, end ->
+            lastUnit = lastUnit,
+            onSave = { typeId, time, note, amount, unit, end ->
                 val at = selectedDay.atTime(time).atZone(zone).toInstant()
-                journal.addEvent(typeId, at, note, session.uid, session.role, amount, end?.let { endAfter(at, it, zone) })
+                journal.addEvent(typeId, at, note, session.uid, session.role, amount, end?.let { endAfter(at, it, zone) }, unit)
                 editing = null
+                typesById[typeId]?.let { celebration = Cheer(celebrationFor(it.icon), it.icon) }
             },
             onDelete = {},
             onDismiss = { editing = null },
@@ -166,11 +196,11 @@ fun CalendarScreen(
             types = types.filter { !it.hidden || it.id == e.event.typeId },
             initialTime = e.event.at.atZone(zone).toLocalTime(),
             initialEnd = e.event.endAt?.atZone(zone)?.toLocalTime(),
-            onSave = { typeId, time, note, amount, end ->
+            lastUnit = lastUnit,
+            onSave = { typeId, time, note, amount, unit, end ->
                 val at = e.event.at.atZone(zone).toLocalDate().atTime(time).atZone(zone).toInstant()
-                journal.updateEvent(
-                    e.event.copy(typeId = typeId, at = at, note = note, amount = amount, endAt = end?.let { endAfter(at, it, zone) }),
-                )
+                val endAt = end?.let { endAfter(at, it, zone) }
+                journal.updateEvent(e.event.copy(typeId = typeId, at = at, note = note, amount = amount, unit = unit, endAt = endAt))
                 editing = null
             },
             onDelete = {
@@ -216,6 +246,8 @@ private fun StatsButton(onClick: () -> Unit) {
 fun ChildAvatar(photo: String?, onPicked: (Uri) -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(onPicked) }
     val image = remember(photo) { photo?.let(::decodeChildPhoto) }
+    var viewing by remember { mutableStateOf(false) }
+    val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
     Box(
         Modifier
             .size(64.dp)
@@ -224,13 +256,36 @@ fun ChildAvatar(photo: String?, onPicked: (Uri) -> Unit) {
             .padding(3.dp)
             .clip(CircleShape)
             .background(Nursery.Peach)
-            .clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+            .clickable { if (image != null) viewing = true else pick() },
         contentAlignment = Alignment.Center,
     ) {
         if (image != null) {
             Image(image, contentDescription = "Фото дитини", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
             Text("📷", fontSize = 24.sp)
+        }
+    }
+    if (viewing && image != null) {
+        Dialog(onDismissRequest = { viewing = false }) {
+            Column(
+                Modifier.clip(RoundedCornerShape(32.dp)).background(Nursery.Paper).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Image(
+                    image,
+                    contentDescription = "Фото дитини",
+                    Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(24.dp)),
+                    contentScale = ContentScale.Crop,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(onClick = { viewing = false }) { Text("Закрити") }
+                    Button(onClick = {
+                        viewing = false
+                        pick()
+                    }) { Text("Замінити фото") }
+                }
+            }
         }
     }
 }
