@@ -77,10 +77,13 @@ class Reminders(
     }
 
     suspend fun rescheduleAll() {
-        store.read()?.let {
+        // Після оновлення застосунку лаунчер показує початковий макет віджета, тож малюємо його знову.
+        val state = store.read()
+        state?.let {
             scheduleAll(it)
             scheduleDated(it)
         }
+        onChanged(state)
     }
 
     suspend fun clear() {
