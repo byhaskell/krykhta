@@ -139,7 +139,7 @@ firebase/     правила безпеки й індекси Firestore
 2. Зберіть APK тим самим ключем, що й попередню версію, інакше Android не встановить її поверх старої.
 3. У гілці `gh-pages`:
    - покладіть APK як `krykhta.apk`;
-   - запишіть нові номери у `version.json`: `{"versionCode": 8, "versionName": "1.5.1"}`;
+   - запишіть нові номери у `version.json`: `{"versionCode": 9, "versionName": "1.5.2"}`;
    - оновіть версію й розмір в `index.html`.
 4. Запуште `gh-pages`. Застосунок читає `version.json` під час запуску й показує банер,
    якщо `versionCode` там більший за встановлений.

@@ -36,6 +36,12 @@ fun outsideQuietHours(at: Instant, zone: ZoneId): Instant {
     }
 }
 
+// Перераховане чи пропущене «денне» нагадування чекає найближчої години з правила, а не спрацьовує одразу.
+fun atRuleTime(at: Instant, time: String, now: Instant, zone: ZoneId): Instant {
+    val slot = at.atZone(zone).with(LocalTime.parse(time))
+    return (if (slot.toInstant() < now) slot.plusDays(1) else slot).toInstant()
+}
+
 // Сховище тримає мілісекунди, а Firestore повертає мікросекунди.
 fun isAlreadyDone(basedOn: Instant?, serverLatest: Instant?): Boolean =
     serverLatest != null && (basedOn == null || serverLatest.toEpochMilli() > basedOn.toEpochMilli())
