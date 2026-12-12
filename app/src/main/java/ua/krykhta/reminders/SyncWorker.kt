@@ -10,7 +10,10 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import ua.krykhta.KrykhtaApp
 import ua.krykhta.data.JournalRepository
+import ua.krykhta.domain.EventType
+import ua.krykhta.domain.familyEventsToShow
 import ua.krykhta.domain.toSnapshot
+import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 private const val WORK_NAME = "sync"
@@ -20,9 +23,24 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val app = applicationContext as KrykhtaApp
         val state = app.store.read() ?: return Result.success()
         val journal = JournalRepository(app.db, state.familyId)
-        app.reminders.sync(journal.fetchTypeStates().map { it.toSnapshot() })
+        val types = journal.fetchTypeStates()
+        app.reminders.sync(types.map { it.toSnapshot() })
         app.reminders.syncDated(journal.fetchDateReminders().map { it.toSnapshot() })
+        notifyFamilyEvents(app, state, journal, types.map { it.type })
         return Result.success()
+    }
+
+    // Перший запуск лише ставить позначку, щоб не показати всю історію.
+    private suspend fun notifyFamilyEvents(app: KrykhtaApp, state: LocalState, journal: JournalRepository, types: List<EventType>) {
+        val since = state.familySeenAtMs?.let(Instant::ofEpochMilli)
+        val seenAt = if (since == null) {
+            Instant.now()
+        } else {
+            val added = journal.fetchAddedSince(since)
+            familyEventsToShow(added, types, state.uid).forEach { (type, event) -> app.notifier.showFamilyEvent(type, event) }
+            added.maxOfOrNull { it.createdAt } ?: return
+        }
+        app.store.update { it?.copy(familySeenAtMs = seenAt.toEpochMilli()) }
     }
 
     companion object {

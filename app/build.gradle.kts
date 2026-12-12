@@ -15,8 +15,8 @@ android {
         applicationId = "ua.krykhta"
         minSdk = 26
         targetSdk = 37
-        versionCode = 9
-        versionName = "1.5.2"
+        versionCode = 10
+        versionName = "1.6"
     }
 
     compileOptions {

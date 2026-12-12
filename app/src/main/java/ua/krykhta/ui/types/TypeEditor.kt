@@ -63,6 +63,7 @@ fun TypeEditor(type: EventType, types: List<EventType>, onSave: (EventType) -> U
     var unit by remember { mutableStateOf(type.unit.orEmpty()) }
     var hasEnd by remember { mutableStateOf(type.hasEnd) }
     var effectTypeId by remember { mutableStateOf(type.effectTypeId) }
+    var notifyFamily by remember { mutableStateOf(type.notifyFamily) }
     var pickTime by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -103,6 +104,17 @@ fun TypeEditor(type: EventType, types: List<EventType>, onSave: (EventType) -> U
                     )
                 }
                 Switch(checked = quick, onCheckedChange = { quick = it })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Сповіщати іншого з батьків")
+                    Text(
+                        "Коли хтось запише цю подію, інший дізнається протягом ~15 хв",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = notifyFamily, onCheckedChange = { notifyFamily = it })
             }
             OutlinedTextField(
                 value = tags,
@@ -189,6 +201,7 @@ fun TypeEditor(type: EventType, types: List<EventType>, onSave: (EventType) -> U
                         type.copy(
                             name = name.trim(), icon = icon, hidden = hidden, rule = rule, tags = parseTags(tags), quick = quick,
                             unit = unit.trim().ifEmpty { null }, hasEnd = hasEnd, effectTypeId = effectTypeId,
+                            notifyFamily = notifyFamily,
                         ),
                     )
                 },

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import ua.krykhta.domain.AddedEvent
 import ua.krykhta.domain.DateReminder
 import ua.krykhta.domain.Event
 import ua.krykhta.domain.EventType
@@ -66,6 +67,13 @@ class JournalRepository(db: FirebaseFirestore, familyId: String) {
         types.orderBy("order").get().await().documents
             .map { it.toEventType() }
             .map { TypeState(it, latestEventAt(it.id)) }
+
+    // createdAt має мікросекунди, а позначка — мілісекунди, тож +1 мс, щоб не показати ту саму подію знову.
+    suspend fun fetchAddedSince(since: Instant): List<AddedEvent> =
+        events.whereGreaterThanOrEqualTo("createdAt", Timestamp(since.plusMillis(1)))
+            .orderBy("createdAt")
+            .get().await()
+            .documents.mapNotNull { d -> d.getTimestamp("createdAt")?.let { AddedEvent(d.toEvent(), it.toInstant()) } }
 
     suspend fun latestEventAt(typeId: String): Instant? = latestQuery(typeId).get().await().latestAt()
 

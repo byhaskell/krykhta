@@ -12,14 +12,18 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import ua.krykhta.MainActivity
 import ua.krykhta.R
+import ua.krykhta.domain.Event
+import ua.krykhta.domain.EventType
 import ua.krykhta.domain.TypeSnapshot
 import ua.krykhta.domain.reminderText
+import ua.krykhta.ui.calendar.formatTime
 import java.time.Instant
 import java.time.ZoneId
 
 private const val CHANNEL = "reminders"
 private const val UNDO_CHANNEL = "undo"
 private const val UNDO_MS = 60_000L
+private const val FAMILY_CHANNEL = "family"
 
 fun datedKey(id: String) = "date:$id"
 private fun undoKey(typeId: String) = "undo:$typeId"
@@ -38,6 +42,11 @@ class Notifier(private val context: Context) {
                 .setName("Швидкі записи")
                 .setSound(null, null)
                 .setVibrationEnabled(false)
+                .build(),
+        )
+        manager.createNotificationChannel(
+            NotificationChannelCompat.Builder(FAMILY_CHANNEL, NotificationManagerCompat.IMPORTANCE_DEFAULT)
+                .setName("Події сім'ї")
                 .build(),
         )
     }
@@ -71,6 +80,18 @@ class Notifier(private val context: Context) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
         manager.notify(datedKey(id).hashCode(), notification)
+    }
+
+    fun showFamilyEvent(type: EventType, event: Event) {
+        if (!allowed()) return
+        val notification = NotificationCompat.Builder(context, FAMILY_CHANNEL)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("${type.icon} ${type.name}")
+            .setContentText("${event.byRole.label} · ${formatTime(event.at, ZoneId.systemDefault())}")
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .build()
+        manager.notify("family:${event.id}".hashCode(), notification)
     }
 
     fun showUndo(type: TypeSnapshot, eventId: String) {

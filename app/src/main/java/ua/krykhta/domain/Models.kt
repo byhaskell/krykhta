@@ -34,6 +34,7 @@ data class EventType(
     val hasEnd: Boolean = false,
     // Тип, на який чекаємо після цієї події: після проносного — туалет.
     val effectTypeId: String? = null,
+    val notifyFamily: Boolean = false,
 )
 
 fun parseTags(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }

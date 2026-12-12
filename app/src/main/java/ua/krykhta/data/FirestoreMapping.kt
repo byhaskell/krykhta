@@ -53,6 +53,7 @@ fun DocumentSnapshot.toEventType() = EventType(
     unit = getString("unit"),
     hasEnd = getBoolean("hasEnd") ?: false,
     effectTypeId = getString("effectTypeId"),
+    notifyFamily = getBoolean("notifyFamily") ?: false,
 )
 
 fun DocumentSnapshot.toEvent() = Event(
@@ -78,6 +79,7 @@ fun EventType.toFirestore(): Map<String, Any?> = mapOf(
     "unit" to unit,
     "hasEnd" to hasEnd,
     "effectTypeId" to effectTypeId,
+    "notifyFamily" to notifyFamily,
 )
 
 fun DocumentSnapshot.toDateReminder() = DateReminder(

@@ -19,6 +19,7 @@ data class LocalState(
     val types: List<TypeSnapshot> = emptyList(),
     val quietNights: Boolean = false,
     val dated: List<DatedSnapshot> = emptyList(),
+    val familySeenAtMs: Long? = null,
 )
 
 @Serializable
