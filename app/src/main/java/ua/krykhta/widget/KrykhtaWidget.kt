@@ -44,15 +44,15 @@ class KrykhtaWidget : AppWidgetProvider() {
             val views = RemoteViews(context.packageName, R.layout.widget)
             views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
             val lines = state?.let { widgetLines(it.types, Instant.now(), ZoneId.systemDefault()) }.orEmpty()
-            val text = when {
-                state == null -> "Увійдіть у Крихту"
-                lines.isEmpty() -> context.getString(R.string.app_name)
-                else -> lines.joinToString("\n") { it.text }
-            }
+            val text = if (state == null) "Увійдіть у Крихту" else lines.joinToString("\n") { it.text }
+            views.setViewVisibility(R.id.widget_card, if (text.isEmpty()) View.GONE else View.VISIBLE)
+            views.setViewVisibility(R.id.widget_title, if (state == null) View.GONE else View.VISIBLE)
             views.setTextViewText(R.id.widget_since, text)
-            val color = if (lines.any { it.overdue }) R.color.widget_alert else R.color.widget_text
-            views.setTextColor(R.id.widget_since, context.getColor(color))
+            val overdue = lines.any { it.overdue }
+            views.setTextColor(R.id.widget_since, context.getColor(if (overdue) R.color.widget_alert else R.color.widget_text))
+            views.setInt(R.id.widget_card, "setBackgroundResource", if (overdue) R.drawable.widget_card_alert else R.drawable.widget_card)
             val quick = state?.types.orEmpty().filter { it.quick && !it.hidden }
+            views.setViewVisibility(R.id.widget_quick_row, if (quick.isEmpty()) View.GONE else View.VISIBLE)
             BUTTONS.forEachIndexed { i, id ->
                 val type = quick.getOrNull(i)
                 views.setViewVisibility(id, if (type == null) View.GONE else View.VISIBLE)

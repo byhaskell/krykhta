@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,14 +82,17 @@ fun TypesScreen(types: List<EventType>, journal: JournalRepository, onBack: () -
     }
 
     editing?.let { type ->
-        TypeEditor(
-            type = type,
-            types = types,
-            onSave = {
-                journal.saveType(it)
-                editing = null
-            },
-            onDismiss = { editing = null },
-        )
+        // Без key стан редактора лишається від попереднього типу й зберігається в інший.
+        key(type.id, type.order) {
+            TypeEditor(
+                type = type,
+                types = types,
+                onSave = {
+                    journal.saveType(it)
+                    editing = null
+                },
+                onDismiss = { editing = null },
+            )
+        }
     }
 }

@@ -1,4 +1,5 @@
 <resources>
     <string name="app_name">Крихта</string>
-    <string name="widget_description">Скільки днів від останнього туалету й запис одним дотиком</string>
+    <string name="widget_description">Скільки минуло від останньої події й запис одним дотиком</string>
+    <string name="widget_title">Останній раз</string>
 </resources>

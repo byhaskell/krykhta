@@ -1,7 +1,8 @@
 <resources>
     <color name="sky">#FF1C1A2E</color>
     <color name="widget_background">#FF1C1A2E</color>
-    <color name="widget_button">#FF2C2946</color>
+    <color name="widget_card">#FF2C2946</color>
     <color name="widget_text">#FFF1EEFF</color>
+    <color name="widget_muted">#FFA9A5C8</color>
     <color name="widget_alert">#FFFF8FB1</color>
 </resources>
