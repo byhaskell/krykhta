@@ -45,6 +45,8 @@ import ua.krykhta.domain.eventUnit
 import ua.krykhta.domain.unitsOf
 import ua.krykhta.domain.formatAmount
 import ua.krykhta.domain.parseAmount
+import ua.krykhta.domain.parseTags
+import ua.krykhta.domain.toggleTag
 import ua.krykhta.ui.theme.Nursery
 import java.time.LocalDate
 import java.time.LocalTime
@@ -90,7 +92,7 @@ fun EventEditor(
             if (tags.isNotEmpty()) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tags.forEach { tag ->
-                        FilterChip(note == tag, { note = if (note == tag) "" else tag }, { Text(tag) })
+                        FilterChip(tag in parseTags(note), { note = toggleTag(note, tag) }, { Text(tag) })
                     }
                 }
             }

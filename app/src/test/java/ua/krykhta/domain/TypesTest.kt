@@ -7,6 +7,12 @@ class TypesTest {
     private fun type(name: String, order: Int, quick: Boolean, hidden: Boolean = false) =
         EventType(name, name, "", hidden, order, ReminderRule.Off, quick = quick)
 
+    @Test fun toggleTag_addsToExisting() = assertEquals("твердий, з кров'ю", toggleTag("твердий", "з кров'ю"))
+
+    @Test fun toggleTag_removesSelected() = assertEquals("рідкий", toggleTag("твердий, рідкий", "твердий"))
+
+    @Test fun toggleTag_emptyNote() = assertEquals("нормальний", toggleTag("", "нормальний"))
+
     @Test fun parseTags_trimsAndDropsEmpty() =
         assertEquals(listOf("твердий", "нормальний", "рідкий"), parseTags(" твердий, нормальний,, рідкий "))
 

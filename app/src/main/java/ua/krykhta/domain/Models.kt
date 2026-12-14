@@ -39,6 +39,12 @@ data class EventType(
 
 fun parseTags(text: String): List<String> = text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
 
+// Позначки зберігаються в нотатці через кому, тож їх можна вибрати кілька.
+fun toggleTag(note: String, tag: String): String {
+    val parts = parseTags(note)
+    return (if (tag in parts) parts - tag else parts + tag).joinToString(", ")
+}
+
 // Лаунчери показують у меню іконки щонайбільше 4–5 ярликів.
 fun quickTypes(types: List<EventType>): List<EventType> =
     types.filter { it.quick && !it.hidden }.sortedBy { it.order }.take(4)
